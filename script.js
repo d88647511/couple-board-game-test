@@ -347,9 +347,11 @@ function tileTangent(i){
     return sPoints[i]._rot||0;
 }
 function tileShape(i){
-    if(i===0) return {cls:"shape-start", len:215, wid:175};
+    // 圖先行版：圖上的鵝卵石比原本的格子扁小（約 172×126），格子盒要縮到石頭內，
+    // 否則數字/圖示/名稱會溢出石頭上下緣
+    if(i===0) return {cls:"shape-start", len:180, wid:130};
     if(i===30) return {cls:"shape-love", len:240, wid:240};
-    return {cls:"shape-oval", len:200, wid:170};
+    return {cls:"shape-oval", len:180, wid:130};
 }
 
 // 格子資料：固定題目模式（index 0 = START, index 30 = GOAL）
