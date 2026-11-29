@@ -3134,3 +3134,10 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
     z-index:1;
 }
 #boardArt{ display:none; }
+
+/* Logo 與字體收進格子內（2026-11-29）：圖上的鵝卵石較扁小，內容整組縮小才不會溢出上下緣 */
+.space-inner{ gap:4px; }
+.space-num{ font-size:16px; line-height:20px; padding:0 10px; }
+.space-icon{ width:56px; height:56px; }
+.space-name{ font-size:15px; padding:3px 8px; max-width:150px; }
+.space-big{ width:72px; height:72px; }
