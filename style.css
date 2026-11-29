@@ -3122,3 +3122,15 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
     color:#fff !important;
     text-shadow:0 1px 4px rgba(150,40,90,.55);
 }
+
+/* 圖先行版（2026-11-29）：棋盤圖是背景圖，2400×1319 置中於 2400×1650 棋盤世界 */
+#boardImg{
+    position:absolute;
+    left:0;
+    top:165px;
+    width:2400px;
+    height:1319px;
+    pointer-events:none;
+    z-index:1;
+}
+#boardArt{ display:none; }

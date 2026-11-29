@@ -336,26 +336,20 @@ function ovalLoopPoints(loop){
     }
     return pts;
 }
-// 站點：外圈 0–19＋內圈 20–29，等弧長排列；每格記下橢圓角與半徑（供切線角用）
-const sPoints = [...ovalLoopPoints(OUTER), ...ovalLoopPoints(INNER)];
-
-// LOVE 終點：在橢圓中心（旅程的心）
-sPoints.push({x: OVAL_CX, y: OVAL_CY, _a: 0, _rx: 0, _ry: 0});
+// 站點：改用圖片量測座標（2026-11-29，圖先行）
+// 先做出一張空白棋盤圖（水彩風、無字無圖示），再用 visual grounding 量出 57 顆鵝卵石，
+// 取外圈 20 顆＋內圈 10 顆（均勻取樣），對到棋盤圖 2400×1319 的位置；LOVE 在圖中心愛心。
+// sPoints[i] 是第 i 格的中心（board 座標），rot 是路徑切線角。
+const sPoints = BOARD_IMG_PTS.map(p=>({x:p.x, y:p.y, _a:0, _rx:0, _ry:0, _rot:p.rot}));
 
 // 每格切線角（格子長軸順著路徑）與鵝卵石造型（依 index 固定，穩定不跳動）
 function tileTangent(i){
-    if(i===30) return 0;
-    const p=sPoints[i];
-    return Math.atan2(p._ry*Math.cos(p._a), -p._rx*Math.sin(p._a))*180/Math.PI;
+    return sPoints[i]._rot||0;
 }
 function tileShape(i){
     if(i===0) return {cls:"shape-start", len:215, wid:175};
     if(i===30) return {cls:"shape-love", len:240, wid:240};
-    const h=(i*2654435761)%100;
-    const j=v=>((v%5)-2)*2; // ±4 的尺寸抖動
-    if(h<33) return {cls:"shape-oval", len:190+j(h), wid:160+j(h+1)};
-    if(h<66) return {cls:"shape-pebble", len:185+j(h), wid:175+j(h+1)};
-    return {cls:"shape-round", len:185+j(h), wid:185+j(h+1)};
+    return {cls:"shape-oval", len:200, wid:170};
 }
 
 // 格子資料：固定題目模式（index 0 = START, index 30 = GOAL）
@@ -963,6 +957,10 @@ addLoveFlowers();
 
 drawBoardArt();
 
+// 圖先行版：把棋盤圖放到 #boardImg（2400×1319，置中於 2400×1650 的棋盤世界）
+const boardImg=document.getElementById("boardImg");
+if(boardImg && typeof BOARD_IMG_DATA_URI!=="undefined") boardImg.src=BOARD_IMG_DATA_URI;
+
 }
 
 // -------------------------------
@@ -972,6 +970,8 @@ drawBoardArt();
 // -------------------------------
 const ART_HEART_D="M120,210 C60,160 20,120 20,80 C20,45 45,20 80,20 C100,20 115,30 120,45 C125,30 140,20 160,20 C195,20 220,45 220,80 C220,120 180,160 120,210 Z";
 function drawBoardArt(){
+    // 圖先行版：棋盤圖本身就是背景圖，不再用 SVG 畫石頭（會跟圖上的石頭重疊）
+    return;
     const art=document.getElementById("boardArt");
     if(!art) return;
     const NS="http://www.w3.org/2000/svg";
@@ -1463,12 +1463,8 @@ const _coupleAvatar=document.querySelector(".couple-avatar");
 if(_coupleAvatar && typeof COUPLE_AVATAR_DATA_URI!=="undefined") _coupleAvatar.style.backgroundImage='url("'+COUPLE_AVATAR_DATA_URI+'")';
 
 // 設計圖天空背景（浮空城堡＋雲，bg-data.js）
-if(typeof BG_SKY_DATA_URI!=="undefined"){
-    document.body.style.backgroundImage='radial-gradient(ellipse at center, transparent 55%, rgba(30,60,100,.16) 100%), url("'+BG_SKY_DATA_URI+'")';
-    document.body.style.backgroundSize='100% 100%, cover';
-    document.body.style.backgroundPosition='center, center';
-    document.body.style.backgroundRepeat='no-repeat, no-repeat';
-}
+// 圖先行版：天空由棋盤圖本身提供，body 只留淡藍底色（補棋盤圖上下 165px 的空隙）
+document.body.style.background='linear-gradient(180deg,#bcd8f0,#dcebf8 60%,#cfe0f2)';
 
 // 隊伍娃娃：全身動漫風格圖片，兩格走路姿勢（pawn-data.js，五隊紅藍綠黃紫）
 const PAWN_COLORS=["red","blue","green","yellow","purple"];
@@ -2456,6 +2452,8 @@ function markActiveTile(){
 
 // LOVE 愛心花圈：6 朵小花圍在愛心外（設計圖的花圈）
 function addLoveFlowers(){
+    // 圖先行版：圖上的愛心周圍已有花圈，不再加 HTML 花朵（會重疊）
+    return;
     const board=document.getElementById("board");
     if(!board || board.querySelector(".love-flower")) return;
     const cx=OVAL_CX, cy=OVAL_CY, r=160;
