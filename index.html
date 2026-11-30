@@ -143,6 +143,10 @@
 
 <h2>
 隊伍設定
+<button type="button" id="qrOpenBtn" class="qrMiniBtn" title="掃碼作答">
+<span class="qrBox qrMiniBox" id="qrMini"><span class="qrHeart">♥</span></span>
+<span class="qrMiniLabel">掃碼作答</span>
+</button>
 </h2>
 
 <div class="teamCountRow">
@@ -510,6 +514,16 @@ value="第五隊">
     <div class="bl-text">神要在這段旅程中祝福你的婚姻。</div>
 </div>
 
+<div id="qrOverlay">
+<div id="qrCard">
+<button type="button" id="qrCloseBtn" aria-label="關閉">✕</button>
+<h2>💕 掃碼加入作答</h2>
+<div class="qrBox qrBigBox" id="qrBig"><span class="qrHeart qrHeartBig">♥</span></div>
+<div id="qrRoomCode">房間碼：----</div>
+<p class="qrHint">用手機掃描 QR Code，選隊伍和身分後開始作答</p>
+</div>
+</div>
+
 <div id="bottomBar">
     <span class="bar-btn" id="sfxBtn">&#128266; 音效</span>
     <span class="bar-btn" id="qBtn">&#10067; 題目</span>
@@ -519,12 +533,13 @@ value="第五隊">
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<script src="qrcode.min.js?v=1"></script>
 <script src="god-sound-data.js?v=1"></script>
 <script src="trial-sound-data.js?v=1"></script>
 <script src="couple-data.js?v=1"></script>
 <script src="bg-data.js?v=1"></script>
 <script src="board-img-data.js?v=2"></script>
 <script src="pawn-data.js?v=4"></script>
-<script type="module" src="script.js?v=30"></script>
+<script type="module" src="script.js?v=31"></script>
 </body>
 </html>

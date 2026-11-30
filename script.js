@@ -2582,3 +2582,62 @@ closeWinner.onclick=()=>{
 
 };
 
+
+// =========================
+// QR Code 掃碼作答
+// =========================
+(function setupAnswerQR() {
+    var openBtn = document.getElementById("qrOpenBtn");
+    var overlay = document.getElementById("qrOverlay");
+    var closeBtn = document.getElementById("qrCloseBtn");
+    var roomCodeEl = document.getElementById("qrRoomCode");
+    if (!openBtn || !overlay) return;
+
+    // 房間碼：4 碼，避開易混淆字元
+    var ROOM_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var roomCode = "";
+    for (var i = 0; i < 4; i++) {
+        roomCode += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
+    }
+    if (roomCodeEl) roomCodeEl.textContent = "房間碼：" + roomCode;
+
+    // 作答頁網址（同目錄 answer.html，帶房間碼）
+    var answerUrl = new URL("answer.html", location.href);
+    answerUrl.searchParams.set("room", roomCode);
+
+    // 產生 QR Code（容錯等級 H，中央愛心遮住也不影響掃描）
+    if (typeof QRCode !== "undefined") {
+        try {
+            new QRCode(document.getElementById("qrMini"), {
+                text: answerUrl.toString(),
+                width: 64,
+                height: 64,
+                colorDark: "#5b3a44",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+            new QRCode(document.getElementById("qrBig"), {
+                text: answerUrl.toString(),
+                width: 280,
+                height: 280,
+                colorDark: "#5b3a44",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        } catch (e) {
+            console.warn("QR Code 產生失敗", e);
+            openBtn.style.display = "none";
+        }
+    } else {
+        openBtn.style.display = "none";
+    }
+
+    openBtn.addEventListener("click", function () {
+        overlay.classList.add("show");
+    });
+    function closeQR() { overlay.classList.remove("show"); }
+    if (closeBtn) closeBtn.addEventListener("click", closeQR);
+    overlay.addEventListener("click", function (e) {
+        if (e.target === overlay) closeQR();
+    });
+})();
