@@ -2410,10 +2410,11 @@ console.log(
 try{
 const _hc=new BroadcastChannel("wedding-host");
 _hc.onmessage=e=>{
-const map={start:"startBtn",score1:"correctBtn",score2:"excellentBtn",
+const map={start:"startAnswerBtn",score1:"correctBtn",score2:"excellentBtn",
 close:"closeQuestionBtn",next:"nextBtn",undo:"undoBtn",winner:"winnerBtn",
-roll:"rollBtn",bgm:"musicBtn",rules:"rulesBtn",cheer:"cheerBtn"};
-const fnMap={trialFail:showRepairVerse,repair:hideRepairVerse};
+roll:"rollBtn",bgm:"musicBtn",rules:"rulesBtn"};
+const fnMap={trialFail:showRepairVerse,repair:hideRepairVerse,
+cheer:()=>{ applauseSound.currentTime=0; applauseSound.play(); playConfetti(); }};
 if(fnMap[e.data]){ fnMap[e.data](); }
 else{ const id=map[e.data]; if(id) document.getElementById(id)?.click(); }
 };
