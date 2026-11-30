@@ -508,7 +508,10 @@ stroke-linejoin:round;
     pointer-events:none;
     z-index:4;
 }
-/* 鵝卵石橋層：目前不畫任何標記（SVG 小鵝卵石已移除；石橋改由生圖設計，待彭同意後再加上去） */
+/* 細碎鵝卵石橋層：B 款設計的馬賽克小徑（小圓石密鋪，奶油／淡金／粉紅／米色），只在 19→20 與 29→LOVE 兩段銜接路 */
+#starLayer .road-pebble{
+opacity:.95;
+}
 
 }
 

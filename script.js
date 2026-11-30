@@ -1058,7 +1058,40 @@ for(let i=0;i<pts.length-1;i++){
 
     d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
 
-    // 銜接路不畫任何標記（2026-11-30：SVG 小鵝卵石太突兀，已全數移除；石橋改由生圖設計，彭同意後再加上去）
+    // 細碎鵝卵石橋（2026-11-30：彭選 B 款設計）：只在兩段銜接路（19→20 跨圈、29→LOVE 終點）
+    // 沿貝茲曲線密鋪小圓石（馬賽克小徑），不用大顆獨立石頭。顏色取 B 款的奶油／淡金／粉紅／米色。
+    if(i===19 || i===29){
+        const palette=["#f3ead3","#e8d9a8","#f0d0c8","#e5d5b8","#f6efdd"];
+        const lanes=[-16,0,16];
+        for(let s=0;s<=14;s++){
+            const t=0.12 + (0.88-0.12)*s/14;
+            const u=1-t;
+            const mx=u*u*u*p1.x+3*u*u*t*c1x+3*u*t*t*c2x+t*t*t*p2.x;
+            const my=u*u*u*p1.y+3*u*u*t*c1y+3*u*t*t*c2y+t*t*t*p2.y;
+            const dx=3*u*u*(c1x-p1.x)+6*u*t*(c2x-c1x)+3*t*t*(p2.x-c2x);
+            const dy=3*u*u*(c1y-p1.y)+6*u*t*(c2y-c1y)+3*t*t*(p2.y-c2y);
+            const len=Math.hypot(dx,dy)||1;
+            const nx=-dy/len, ny=dx/len; // 法線方向（路徑寬度方向）
+            lanes.forEach((off,li)=>{
+                // 兩側石頭在縱向錯開半步，像馬賽克一樣咬合
+                const tt=Math.min(0.88,Math.max(0.12, t + (li===1?0:-0.018)));
+                const uu=1-tt;
+                const px=uu*uu*uu*p1.x+3*uu*uu*tt*c1x+3*uu*tt*tt*c2x+tt*tt*tt*p2.x;
+                const py=uu*uu*uu*p1.y+3*uu*uu*tt*c1y+3*uu*tt*tt*c2y+tt*tt*tt*p2.y;
+                const cx=px+nx*off, cy=py+ny*off;
+                const r=6.5 + ((i*7+s*3+li*5)%3); // 6.5–8.5，大小略有變化
+                const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
+                c.setAttribute("cx", cx.toFixed(1));
+                c.setAttribute("cy", cy.toFixed(1));
+                c.setAttribute("r", r.toFixed(1));
+                c.setAttribute("fill", palette[(i*7+s*3+li*5)%palette.length]);
+                c.setAttribute("stroke", "#c8b48f");
+                c.setAttribute("stroke-width", "0.8");
+                c.setAttribute("class", "road-pebble");
+                starLayer.appendChild(c);
+            });
+        }
+    }
 
 }
 
