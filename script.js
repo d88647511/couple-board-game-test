@@ -1105,6 +1105,8 @@ function setActiveTeamCount(n) {
 
     placePieces();
 
+    saveGame();
+
 }
 
 // 掃碼加入：某隊有人加入就啟用該隊（玩偶出現在 START 等待區）
@@ -1119,6 +1121,7 @@ function activateTeamFromQR(teamIdx){
     }
     updateTeamVisibility();
     placePieces();
+    saveGame();
 }
 
 function updateTeamVisibility() {
@@ -1418,6 +1421,82 @@ let moving=false;
 let history = [];
 
 // -------------------------------
+// 自動存檔（2026-11-30：重新整理 / 瀏覽器當掉後可接著玩）
+// 每次狀態變動就存一份到 localStorage；載入時若有存檔就還原，
+// 連房間碼一起存，手機不用重掃。回大廳時清除存檔。
+// -------------------------------
+const SAVE_KEY = "coupleBoardGameSave";
+function saveGame(){
+    try{
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+            v: 1,
+            teams: JSON.parse(JSON.stringify(teams)),
+            currentTeam,
+            activeTeamCount,
+            gameOver,
+            dice: dice.textContent,
+            roomCode: ROOM_CODE,
+            history
+        }));
+    }catch(e){ /* 存檔失敗不影響遊戲 */ }
+}
+function clearSave(){
+    try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+}
+function loadSave(){
+    try{
+        const raw = localStorage.getItem(SAVE_KEY);
+        if(!raw) return null;
+        const data = JSON.parse(raw);
+        if(!data || data.v !== 1 || !Array.isArray(data.teams) || data.teams.length !== 5) return null;
+        return data;
+    }catch(e){ return null; }
+}
+function restoreGame(){
+    const data = loadSave();
+    if(!data) return false;
+    data.teams.forEach((t, i) => {
+        if(!teams[i] || !t) return;
+        teams[i].position = t.position|0;
+        teams[i].score = t.score|0;
+        if(typeof t.name === "string" && t.name) {
+            teams[i].name = t.name;
+            // 隊名輸入框也要同步寫回，否則下次擲骰 updateNames() 會用輸入框的舊名字蓋掉
+            const input = document.getElementById("team" + i);
+            if(input) input.value = t.name;
+        }
+        teams[i].entered = !!t.entered;
+        if(t.journey) teams[i].journey = JSON.parse(JSON.stringify(t.journey));
+    });
+    currentTeam = data.currentTeam|0;
+    if(currentTeam < 0) currentTeam = 0;
+    if(currentTeam > 4) currentTeam = 4;
+    activeTeamCount = data.activeTeamCount|0;
+    if(activeTeamCount < 0) activeTeamCount = 0;
+    if(activeTeamCount > 5) activeTeamCount = 5;
+    if(activeTeamCount > 0 && currentTeam >= activeTeamCount) currentTeam = activeTeamCount - 1;
+    gameOver = !!data.gameOver;
+    if(Array.isArray(data.history)) history = data.history;
+    if(typeof data.dice === "string") dice.textContent = data.dice;
+    // 隊名已寫回輸入框，這裡再同步計分板上的隊名
+    updateNames();
+    updateTeamVisibility();
+    placePieces();
+    updateTurn();
+    teams.forEach((team, index) => {
+        const s1 = document.getElementById("score" + index);
+        if(s1) s1.textContent = team.score;
+        const s2 = document.getElementById("teamScore" + index);
+        if(s2) s2.textContent = team.score;
+    });
+    if(gameOver){
+        rollBtn.disabled = true;
+        showWinner();
+    }
+    return true;
+}
+
+// -------------------------------
 // 終點前補完：強制完成缺失旅程
 // -------------------------------
 
@@ -1491,6 +1570,8 @@ history.push({
     teams: JSON.parse(JSON.stringify(teams))
 
 });
+// 擲骰前先存一次：中途重新整理就回到這一步，移動直接作廢、狀態一致
+saveGame();
 moving=true;
 diceSound.pause();
 diceSound.currentTime = 0;
@@ -1716,6 +1797,8 @@ setTimeout(()=>{
     viewport.classList.remove("follow-cam");
 },900);
 
+saveGame();
+
 });
 
 // -------------------------------
@@ -1733,6 +1816,8 @@ function addScore(index,point=1){
     // 隊伍設定右側分數
     document.getElementById("teamScore"+index).textContent =
         teams[index].score;
+
+    saveGame();
 
 }
 // -------------------------------
@@ -1857,6 +1942,7 @@ if(target>=spaces.length-1){
         await forceGod(team);
         placePieces();
         moving=false;
+        saveGame();
         setTimeout(()=>{ viewport.classList.remove("follow-cam"); },850);
         return;
     }
@@ -1873,6 +1959,7 @@ if(alreadyTriggered&&target<spaces.length-1){
         showQuestion();
         checkWinner();
         moving=false;
+        saveGame();
         setTimeout(()=>{ viewport.classList.remove("follow-cam"); },850);
     });
     return;
@@ -1885,6 +1972,7 @@ showQuestion();
 checkWinner();
 
 moving=false;
+saveGame();
 
 setTimeout(()=>{
     viewport.classList.remove("follow-cam");
@@ -2461,6 +2549,7 @@ document.getElementById("rulesBtn").addEventListener("click",()=>{
 
 document.getElementById("homeBtn").addEventListener("click",()=>{
     if(confirm("確定要返回大廳重新開始？目前的進度會消失。")){
+        clearSave();
         location.reload();
     }
 });
@@ -2619,6 +2708,9 @@ const undoBtn = document.getElementById("undoBtn");
 
 undoBtn.onclick = () => {
 
+// 走路動畫中不接受 Undo，避免動畫繼續跑、狀態打架
+if(moving) return;
+
 if (history.length === 0) {
 
     alert("已經沒有上一動了！");
@@ -2643,6 +2735,10 @@ dice.textContent = state.dice;
         teams[index].entered = team.entered;
         if(team.journey){ teams[index].journey = JSON.parse(JSON.stringify(team.journey)); }
     });
+
+    // 終點結算後 Undo 也要把遊戲解鎖，否則贏家畫面關了、骰子還是鎖死的（2026-11-30 修復）
+    gameOver=false;
+    rollBtn.disabled=false;
 
     // 更新棋子位置
     placePieces();
@@ -2674,6 +2770,8 @@ dice.textContent = state.dice;
         cell.classList.remove("active");
     });
 
+    saveGame();
+
 };
 winnerBtn.onclick=showWinner;
 
@@ -2699,10 +2797,16 @@ closeWinner.onclick=()=>{
     if (!openBtn || !overlay) return;
 
     // 房間碼：4 碼，避開易混淆字元
+    // 先看存檔有沒有舊房間碼（重新整理後沿用，手機不用重掃），沒有才產生新的
     var ROOM_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     var roomCode = "";
-    for (var i = 0; i < 4; i++) {
-        roomCode += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
+    var _saved = loadSave();
+    if (_saved && typeof _saved.roomCode === "string" && /^[A-HJ-NP-Z2-9]{4}$/.test(_saved.roomCode)) {
+        roomCode = _saved.roomCode;
+    } else {
+        for (var i = 0; i < 4; i++) {
+            roomCode += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
+        }
     }
     if (roomCodeEl) roomCodeEl.textContent = "房間碼：" + roomCode;
     ROOM_CODE = roomCode;
@@ -2760,3 +2864,10 @@ closeWinner.onclick=()=>{
         if (e.target === overlay) closeQR();
     });
 })();
+
+// -------------------------------
+// 載入時還原自動存檔（2026-11-30）
+// 有存檔就接著玩（隊伍、位置、分數、輪到誰、Undo 紀錄都回來）；
+// 沒存檔就全新開始。房間碼已在 setupAnswerQR 裡從存檔沿用。
+// -------------------------------
+restoreGame();
