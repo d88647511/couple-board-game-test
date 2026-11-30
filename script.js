@@ -1058,29 +1058,7 @@ for(let i=0;i<pts.length-1;i++){
 
     d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
 
-    // 鵝卵石橋：每段路放小鵝卵石（取代星星），風格與棋盤鵝卵石一致。
-    // 銜接內圈的兩段長路（19→20 跨圈、29→LOVE 終點）鵝卵石加密成橋（各 4 顆，間距約 45px）；
-    // t 值避開兩端格子與 LOVE 愛心，不壓到格子。鵝卵石長軸順著路徑切線角。
-    const starTs = i===19 ? [0.3,0.42,0.54,0.66]
-                 : i===29 ? [0.28,0.4,0.52,0.64]
-                 : [0.5];
-    starTs.forEach(t=>{
-        const u=1-t;
-        const mx=u*u*u*p1.x+3*u*u*t*c1x+3*u*t*t*c2x+t*t*t*p2.x;
-        const my=u*u*u*p1.y+3*u*u*t*c1y+3*u*t*t*c2y+t*t*t*p2.y;
-        // 路徑切線角（三次貝茲微分）
-        const dx=3*u*u*(c1x-p1.x)+6*u*t*(c2x-c1x)+3*t*t*(p2.x-c2x);
-        const dy=3*u*u*(c1y-p1.y)+6*u*t*(c2y-c1y)+3*t*t*(p2.y-c2y);
-        const ang=Math.round(Math.atan2(dy,dx)*180/Math.PI*10)/10;
-        const g=document.createElementNS("http://www.w3.org/2000/svg","g");
-        g.setAttribute("transform", `translate(${mx} ${my}) rotate(${ang})`);
-        g.setAttribute("class", "road-pebble");
-        g.innerHTML=`
-            <ellipse cx="0" cy="3" rx="28" ry="20" fill="rgba(120,100,70,.18)"/>
-            <ellipse cx="0" cy="0" rx="28" ry="20" fill="#f3ead3" stroke="#c8b48f" stroke-width="1.5"/>
-            <ellipse cx="-7" cy="-6" rx="15" ry="7" fill="rgba(255,255,255,.55)"/>`;
-        starLayer.appendChild(g);
-    });
+    // 銜接路不畫任何標記（2026-11-30：SVG 小鵝卵石太突兀，已全數移除；石橋改由生圖設計，彭同意後再加上去）
 
 }
 
