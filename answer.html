@@ -81,10 +81,6 @@
   .standby-title { text-align: center; font-size: 34px; font-weight: 800; color: #5b3a44; letter-spacing: 4px; }
   .standby-sub { text-align: center; color: #a97b86; font-size: 16px; margin-top: 14px; }
   .standby-note { text-align: center; color: #c9a3ad; font-size: 14px; margin-top: auto; padding-bottom: 6px; }
-  .demo-btn {
-    margin: 18px auto 0; display: block; border: 1.5px dashed #f9a8d4; background: transparent;
-    color: #d1809f; border-radius: 999px; padding: 10px 22px; font-size: 14px; cursor: pointer;
-  }
 
   /* 作答畫面 */
   .countdown {
@@ -96,7 +92,7 @@
   }
   .countdown.low { background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 70%); animation: pulse .5s ease-in-out infinite alternate; }
   @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.05); } }
-  .question { text-align: center; font-size: 23px; font-weight: 800; line-height: 1.5; color: #5b3a44; margin: 18px 4px 22px; }
+  .question { text-align: center; font-size: 23px; font-weight: 800; line-height: 1.5; color: #5b3a44; margin: 18px 4px 22px; white-space: pre-line; }
   textarea {
     width: 100%; min-height: 150px; resize: none; border: none; border-radius: 22px;
     background: #fff; box-shadow: 0 4px 16px rgba(244, 114, 182, .16);
@@ -149,7 +145,6 @@
     <div class="big-heart">♥</div>
     <div class="standby-title">等待題目…</div>
     <p class="standby-sub">輪到你們時，題目會出現在這裡</p>
-    <button class="demo-btn" id="demoBtn" type="button">測試：模擬出題</button>
     <p class="standby-note">請把手機放在身邊，不要關掉頁面</p>
   </section>
 
@@ -157,7 +152,7 @@
   <section id="screen-answer" class="screen">
     <div class="who" id="answerWho">第一隊 · 老公</div>
     <div class="countdown" id="countdown">10</div>
-    <h2 class="question" id="questionText">你們理想中的家庭財務規劃是什麼？</h2>
+    <h2 class="question" id="questionText"></h2>
     <textarea id="answerInput" placeholder="輸入你的答案…" maxlength="200"></textarea>
     <div class="submit-row">
       <button class="primary-btn" id="submitBtn" type="button">送出</button>
@@ -176,123 +171,162 @@
 
 </div>
 
-<script>
-(function () {
-  var screens = {
-    select: document.getElementById('screen-select'),
-    standby: document.getElementById('screen-standby'),
-    answer: document.getElementById('screen-answer'),
-    timeup: document.getElementById('screen-timeup')
-  };
-  var teamSelect = document.getElementById('teamSelect');
-  var roleHusband = document.getElementById('roleHusband');
-  var roleWife = document.getElementById('roleWife');
-  var joinBtn = document.getElementById('joinBtn');
-  var roleHint = document.getElementById('roleHint');
-  var standbyWho = document.getElementById('standbyWho');
-  var answerWho = document.getElementById('answerWho');
-  var demoBtn = document.getElementById('demoBtn');
-  var countdownEl = document.getElementById('countdown');
-  var questionText = document.getElementById('questionText');
-  var answerInput = document.getElementById('answerInput');
-  var submitBtn = document.getElementById('submitBtn');
-  var sentMsg = document.getElementById('sentMsg');
-  var backBtn = document.getElementById('backBtn');
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import { getDatabase, ref, set, onValue, onDisconnect } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
 
-  var role = null;             // 'husband' | 'wife'
-  var timerId = null;
-  var remaining = 10;
-  var submitted = false;
+const firebaseConfig = {
+  apiKey: "AIzaSyBg-YvvfUNvJNDYlzyd2bA0MuWXotvz5sg",
+  authDomain: "couple-board-game.firebaseapp.com",
+  databaseURL: "https://couple-board-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "couple-board-game",
+  storageBucket: "couple-board-game.firebasestorage.app",
+  messagingSenderId: "133501507868",
+  appId: "1:133501507868:web:17396fe377a37fe83302d9"
+};
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
 
-  // 測試用題目（未連線前輪流出，連線後由大螢幕指定）
-  var demoQuestions = [
-    '你們理想中的家庭財務規劃是什麼？',
-    '對方最喜歡的食物是什麼？',
-    '你們第一次約會是在哪裡？',
-    '對方最害怕的東西是什麼？'
-  ];
-  var demoIdx = 0;
+// 房間碼（由 QR 網址 ?room=XXXX 帶入）
+const ROOM = new URLSearchParams(location.search).get("room") || "";
 
-  function show(name) {
-    Object.keys(screens).forEach(function (k) { screens[k].classList.toggle('active', k === name); });
-    window.scrollTo(0, 0);
-  }
-  function teamName() { return ['第一隊','第二隊','第三隊','第四隊','第五隊'][Number(teamSelect.value) - 1]; }
-  function roleName() { return role === 'husband' ? '老公' : '老婆'; }
-  function whoText() { return teamName() + ' · ' + roleName(); }
+var screens = {
+  select: document.getElementById('screen-select'),
+  standby: document.getElementById('screen-standby'),
+  answer: document.getElementById('screen-answer'),
+  timeup: document.getElementById('screen-timeup')
+};
+var teamSelect = document.getElementById('teamSelect');
+var roleHusband = document.getElementById('roleHusband');
+var roleWife = document.getElementById('roleWife');
+var joinBtn = document.getElementById('joinBtn');
+var roleHint = document.getElementById('roleHint');
+var standbyWho = document.getElementById('standbyWho');
+var answerWho = document.getElementById('answerWho');
+var countdownEl = document.getElementById('countdown');
+var questionText = document.getElementById('questionText');
+var answerInput = document.getElementById('answerInput');
+var submitBtn = document.getElementById('submitBtn');
+var sentMsg = document.getElementById('sentMsg');
+var backBtn = document.getElementById('backBtn');
 
-  function pickRole(r) {
-    role = r;
-    roleHusband.classList.toggle('selected', r === 'husband');
-    roleWife.classList.toggle('selected', r === 'wife');
-    joinBtn.disabled = false;
-    roleHint.textContent = '已選擇：' + whoText();
-  }
-  roleHusband.addEventListener('click', function () { pickRole('husband'); });
-  roleWife.addEventListener('click', function () { pickRole('wife'); });
-  teamSelect.addEventListener('change', function () {
-    if (role) roleHint.textContent = '已選擇：' + whoText();
+var role = null;             // 'husband' | 'wife'
+var teamIdx = 0;             // 0-4
+var joined = false;
+var currentQid = 0;
+var timerId = null;
+var submitted = false;
+
+// 沒有房間碼：請掃 QR 加入
+if (!ROOM) {
+  roleHint.textContent = '請用手機掃描大螢幕上的 QR Code 加入遊戲';
+  joinBtn.disabled = true;
+}
+
+function show(name) {
+  Object.keys(screens).forEach(function (k) { screens[k].classList.toggle('active', k === name); });
+  window.scrollTo(0, 0);
+}
+function teamName() { return ['第一隊','第二隊','第三隊','第四隊','第五隊'][teamIdx]; }
+function roleName() { return role === 'husband' ? '老公' : '老婆'; }
+function whoText() { return teamName() + ' · ' + roleName(); }
+
+function pickRole(r) {
+  role = r;
+  roleHusband.classList.toggle('selected', r === 'husband');
+  roleWife.classList.toggle('selected', r === 'wife');
+  if (ROOM) joinBtn.disabled = false;
+  roleHint.textContent = '已選擇：' + whoText();
+}
+roleHusband.addEventListener('click', function () { pickRole('husband'); });
+roleWife.addEventListener('click', function () { pickRole('wife'); });
+teamSelect.addEventListener('change', function () {
+  teamIdx = Number(teamSelect.value) - 1;
+  if (role) roleHint.textContent = '已選擇：' + whoText();
+});
+
+// 加入：寫入 Firebase（啟用隊伍＋在線狀態），開始監聽題目
+joinBtn.addEventListener('click', function () {
+  if (!role || !ROOM) return;
+  teamIdx = Number(teamSelect.value) - 1;
+  joined = true;
+  standbyWho.textContent = whoText();
+  show('standby');
+
+  // 啟用隊伍（永久，斷線也不清除 → 大螢幕玩偶出現）
+  set(ref(db, "rooms/" + ROOM + "/teams/" + teamIdx + "/active"), true).catch(function (e) { console.warn("啟用隊伍失敗", e); });
+  // 在線狀態（斷線自動清除，隊伍本身保留）
+  var presenceRef = ref(db, "rooms/" + ROOM + "/players/" + teamIdx + "/" + role);
+  set(presenceRef, { joinedAt: Date.now() }).catch(function (e) { console.warn("在線狀態寫入失敗", e); });
+  onDisconnect(presenceRef).remove();
+
+  // 監聽題目：只回應自己隊伍的題目，且未過期的
+  onValue(ref(db, "rooms/" + ROOM + "/question"), function (snap) {
+    var q = snap.val();
+    if (!q || !joined) return;
+    if (q.teamIdx !== teamIdx) return;
+    if (!q.qid || q.qid === currentQid) return;
+    if (q.deadline && q.deadline < Date.now()) return;
+    currentQid = q.qid;
+    startQuestion(q);
   });
+});
 
-  joinBtn.addEventListener('click', function () {
-    if (!role) return;
-    standbyWho.textContent = whoText();
-    show('standby');
-  });
-
-  function startCountdown() {
-    stopCountdown();
-    remaining = 10;
+function startCountdown(deadline) {
+  stopCountdown();
+  function tick() {
+    var remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     countdownEl.textContent = remaining;
-    countdownEl.classList.remove('low');
-    timerId = setInterval(function () {
-      remaining -= 1;
-      if (remaining <= 0) {
-        countdownEl.textContent = '0';
-        stopCountdown();
-        lockAnswer();
-        show('timeup');
-        return;
-      }
-      countdownEl.textContent = remaining;
-      if (remaining <= 3) countdownEl.classList.add('low');
-    }, 1000);
+    countdownEl.classList.toggle('low', remaining <= 3 && remaining > 0);
+    if (remaining <= 0) {
+      stopCountdown();
+      lockAnswer();
+      show('timeup');
+      return;
+    }
   }
-  function stopCountdown() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  tick();
+  timerId = setInterval(tick, 250);
+}
+function stopCountdown() { if (timerId) { clearInterval(timerId); timerId = null; } }
 
-  function lockAnswer() {
-    answerInput.disabled = true;
-    submitBtn.disabled = true;
+function lockAnswer() {
+  answerInput.disabled = true;
+  submitBtn.disabled = true;
+}
+
+function startQuestion(q) {
+  questionText.textContent = q.text;
+  answerWho.textContent = whoText();
+  answerInput.value = '';
+  answerInput.disabled = false;
+  submitBtn.disabled = false;
+  sentMsg.classList.remove('show');
+  submitted = false;
+  show('answer');
+  answerInput.focus();
+  startCountdown(q.deadline);
+}
+
+submitBtn.addEventListener('click', function () {
+  if (submitted) return;
+  submitted = true;
+  lockAnswer();
+  sentMsg.classList.add('show');
+  // 答案寫入 Firebase（大螢幕開獎時讀取）
+  if (ROOM && currentQid) {
+    set(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx + "/" + role), {
+      text: answerInput.value.trim(),
+      qid: currentQid,
+      at: Date.now()
+    }).catch(function (e) { console.warn("答案送出失敗", e); });
   }
+});
 
-  function startQuestion() {
-    questionText.textContent = demoQuestions[demoIdx % demoQuestions.length];
-    demoIdx += 1;
-    answerWho.textContent = whoText();
-    answerInput.value = '';
-    answerInput.disabled = false;
-    submitBtn.disabled = false;
-    sentMsg.classList.remove('show');
-    submitted = false;
-    show('answer');
-    answerInput.focus();
-    startCountdown();
-  }
-  demoBtn.addEventListener('click', startQuestion);
-
-  submitBtn.addEventListener('click', function () {
-    if (submitted) return;
-    submitted = true;
-    lockAnswer();
-    sentMsg.classList.add('show');
-    // 倒數繼續跑，時間到自動切到「時間到」畫面
-  });
-
-  backBtn.addEventListener('click', function () {
-    standbyWho.textContent = whoText();
-    show('standby');
-  });
-})();
+backBtn.addEventListener('click', function () {
+  standbyWho.textContent = whoText();
+  show('standby');
+});
 </script>
 </body>
 </html>
