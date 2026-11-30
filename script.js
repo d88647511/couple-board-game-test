@@ -942,7 +942,7 @@ div.innerHTML='<div class="space-inner"><span class="space-big">'+ICON_START+'</
 
 }else if(isGoal){
 
-div.innerHTML='<div class="space-inner"><span class="space-name">LOVE 終點</span></div>';
+div.innerHTML='<div class="space-inner"><span class="space-name">LOVE<br>終點</span></div>';
 
 }else{
 

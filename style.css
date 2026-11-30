@@ -3098,10 +3098,22 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
     box-shadow:none !important;
 }
 .space.active{
-    box-shadow:
-        0 0 0 3px rgba(255,215,0,.9),
-        0 0 32px rgba(255,200,60,.85),
-        0 0 16px rgba(255,255,255,.9) !important;
+    box-shadow:none;
+}
+/* 所在格的光圈：不再跟著格子橢圓形，只在人偶周圍畫一個小圓圈 */
+.space.active::after{
+    content:"";
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:140px;
+    height:140px;
+    transform:translate(-50%,-50%);
+    border-radius:50%;
+    border:3px solid rgba(255,215,0,.95);
+    box-shadow:0 0 24px rgba(255,200,60,.9), 0 0 12px rgba(255,255,255,.8), inset 0 0 12px rgba(255,215,0,.35);
+    pointer-events:none;
+    z-index:6;
 }
 /* 數字與名稱去掉白底小 pill，直接印在棋盤圖上（像設計圖那樣） */
 .space-num{
@@ -3141,3 +3153,16 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
 .space-icon{ width:56px; height:56px; }
 .space-name{ font-size:15px; padding:3px 8px; max-width:150px; }
 .space-big{ width:72px; height:72px; }
+
+/* 棋盤圖邊緣羽化（2026-11-30）：把圖片四邊柔化融入天空背景，不再有明顯的圖片邊界。
+   石頭離圖邊最少還有 87px，羽化 70/90px 不會吃到石頭和愛心 */
+#boardImg{
+    -webkit-mask-image:
+        linear-gradient(to bottom, transparent 0, #000 70px, #000 calc(100% - 70px), transparent 100%),
+        linear-gradient(to right, transparent 0, #000 90px, #000 calc(100% - 90px), transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+        linear-gradient(to bottom, transparent 0, #000 70px, #000 calc(100% - 70px), transparent 100%),
+        linear-gradient(to right, transparent 0, #000 90px, #000 calc(100% - 90px), transparent 100%);
+    mask-composite: intersect;
+}
