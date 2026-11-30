@@ -530,6 +530,22 @@ filter:drop-shadow(0 0 10px rgba(255,205,0,.95)) drop-shadow(0 0 22px rgba(255,1
 50%{opacity:1; transform:scale(1.1);}
 }
 
+/* START：粉紅光（2026-11-30：彭要求起點發一圈粉紅光，類似 23 號金光） */
+.space[data-index="0"]::before{
+content:"";
+position:absolute;
+inset:-26px;
+background:radial-gradient(circle, rgba(255,120,180,.75), rgba(255,80,160,.35) 45%, rgba(255,80,160,0) 72%);
+border-radius:50%;
+pointer-events:none;
+z-index:0;
+animation:godGlow23 2.4s ease-in-out infinite;
+}
+.space[data-index="0"] .space-icon,
+.space[data-index="0"] .space-big{
+filter:drop-shadow(0 0 10px rgba(255,110,175,.95)) drop-shadow(0 0 22px rgba(255,80,160,.55));
+}
+
 }
 
 /* =========================
