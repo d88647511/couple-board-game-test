@@ -1453,8 +1453,8 @@ transform-style:preserve-3d;
     transform-style:preserve-3d;
 
     transition:
-        left .45s linear,
-        top .45s linear;
+        left .9s linear,
+        top .9s linear;
 
     z-index:100;
 
@@ -1505,7 +1505,7 @@ transform-style:preserve-3d;
 }
 .piece-img.frame-b{opacity:0;}
 
-/* 走路：兩格走路姿勢交替（0.86s 一個步態，半拍換一格） */
+/* 走路：兩格走路姿勢交替（1.72s 一個步態，半拍換一格） */
 @keyframes frameA {
     0%, 49.99% { opacity: 1; }
     50%, 100% { opacity: 0; }
@@ -1514,8 +1514,8 @@ transform-style:preserve-3d;
     0%, 49.99% { opacity: 0; }
     50%, 100% { opacity: 1; }
 }
-.piece.walking .piece-img.frame-a { animation: frameA .86s linear infinite; }
-.piece.walking .piece-img.frame-b { animation: frameB .86s linear infinite; }
+.piece.walking .piece-img.frame-a { animation: frameA 1.72s linear infinite; }
+.piece.walking .piece-img.frame-b { animation: frameB 1.72s linear infinite; }
 
 .piece * {
     pointer-events: none;
@@ -1530,11 +1530,11 @@ transform-style:preserve-3d;
 }
 
 .piece.jump .piece-figure {
-    animation: bounce .45s;
+    animation: bounce .9s;
 }
 
 /* 走路：左右腿交替擺動、手臂反向擺動、身體上下起伏
-   一步約 430ms，一個完整步態（左右各一步）約 860ms */
+   一步約 860ms，一個完整步態（左右各一步）約 1720ms */
 
 
 
