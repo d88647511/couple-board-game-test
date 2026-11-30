@@ -10,6 +10,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Expires", "0")
         super().end_headers()
 
-with socketserver.TCPServer(("", PORT), NoCacheHandler) as httpd:
+socketserver.TCPServer.allow_reuse_address = True
+with socketserver.ThreadingTCPServer(("", PORT), NoCacheHandler) as httpd:
     print(f"Serving on http://localhost:{PORT} (no-cache)")
     httpd.serve_forever()
