@@ -3307,14 +3307,18 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
    因為 figure 帶 rotateX(-45deg) 3D 傾斜，在其子層做 2D 旋轉
    會造成 WebKit 渲染撕裂（破圖）；bounce 也是這樣做的。
    關鍵影格必須保留 rotateX(-45deg)，人偶才站得正。
+   2026-11-30 第二次修正：藍、紫兩隊在 iPhone 上仍破圖，
+   原因是 2D rotate() 與 rotateX(-45deg) 混用造成複合 3D 變形撕裂。
+   改用左右平移 translateX 代替旋轉來搖擺（bounce 只用平移+縮放就沒事），
+   跳舞感保留，撕裂來源消除。
 ========================= */
 @keyframes coupleDance {
-  0%   { transform: translateY(0) rotateX(-45deg) rotate(-5deg) scale(1); }
-  20%  { transform: translateY(-12px) rotateX(-45deg) rotate(4deg) scale(1.05); }
-  40%  { transform: translateY(0) rotateX(-45deg) rotate(6deg) scale(1); }
-  60%  { transform: translateY(-8px) rotateX(-45deg) rotate(-4deg) scale(1.03); }
-  80%  { transform: translateY(0) rotateX(-45deg) rotate(-5deg) scale(1); }
-  100% { transform: translateY(0) rotateX(-45deg) rotate(-5deg) scale(1); }
+  0%   { transform: translate(0, 0) rotateX(-45deg) scale(1); }
+  20%  { transform: translate(-6px, -12px) rotateX(-45deg) scale(1.05); }
+  40%  { transform: translate(6px, 0) rotateX(-45deg) scale(1); }
+  60%  { transform: translate(-4px, -8px) rotateX(-45deg) scale(1.03); }
+  80%  { transform: translate(4px, 0) rotateX(-45deg) scale(1); }
+  100% { transform: translate(0, 0) rotateX(-45deg) scale(1); }
 }
 .piece.dancing:not(.walking) .piece-figure {
   animation: coupleDance 1.4s ease-in-out infinite;
