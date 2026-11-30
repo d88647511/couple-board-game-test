@@ -508,10 +508,7 @@ stroke-linejoin:round;
     pointer-events:none;
     z-index:4;
 }
-/* 鵝卵石橋層：小鵝卵石（奶油色橢圓＋描邊＋高光）鋪成的銜接路，風格與棋盤鵝卵石一致 */
-#starLayer .road-pebble{
-opacity:.95;
-}
+/* 鵝卵石橋層：目前不畫任何標記（SVG 小鵝卵石已移除；石橋改由生圖設計，待彭同意後再加上去） */
 
 }
 
