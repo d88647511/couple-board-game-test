@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>夫妻人生旅程 · 作答</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    background: linear-gradient(180deg, #ffeef3 0%, #fff7f9 45%, #ffeef3 100%);
+    color: #5b3a44;
+    min-height: 100dvh;
+    display: flex;
+    justify-content: center;
+  }
+  /* 漂浮愛心裝飾 */
+  .bg-hearts { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  .bg-hearts span { position: absolute; color: rgba(244, 114, 182, .28); font-size: 22px; animation: float 7s ease-in-out infinite; }
+  .bg-hearts span:nth-child(1) { top: 12%; left: 8%; animation-delay: 0s; }
+  .bg-hearts span:nth-child(2) { top: 28%; right: 10%; font-size: 16px; animation-delay: 1.2s; }
+  .bg-hearts span:nth-child(3) { top: 55%; left: 5%; font-size: 18px; animation-delay: 2.1s; }
+  .bg-hearts span:nth-child(4) { top: 72%; right: 7%; font-size: 26px; animation-delay: .6s; }
+  .bg-hearts span:nth-child(5) { top: 88%; left: 16%; font-size: 15px; animation-delay: 1.8s; }
+  .bg-hearts span:nth-child(6) { top: 40%; left: 42%; font-size: 14px; animation-delay: 2.8s; }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+
+  .phone { position: relative; z-index: 1; width: 100%; max-width: 480px; min-height: 100dvh; padding: 28px 24px 32px; display: flex; flex-direction: column; }
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  h1 { font-size: 30px; font-weight: 800; text-align: center; color: #7c3f4d; margin: 34px 0 28px; letter-spacing: 2px; }
+  .hint { text-align: center; color: #a97b86; font-size: 15px; margin-bottom: 10px; }
+
+  /* 隊伍下拉選單 */
+  label { display: block; font-size: 15px; font-weight: 700; color: #a97b86; margin: 6px 2px 8px; }
+  select {
+    width: 100%; appearance: none; -webkit-appearance: none;
+    background: #fff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a97b86' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 18px center;
+    border: none; border-radius: 20px; padding: 18px 48px 18px 20px;
+    font-size: 20px; font-weight: 700; color: #5b3a44;
+    box-shadow: 0 4px 16px rgba(244, 114, 182, .18); outline: none;
+  }
+  select:focus { box-shadow: 0 4px 16px rgba(244, 114, 182, .18), 0 0 0 3px rgba(244, 114, 182, .35); }
+
+  /* 身分按鈕 */
+  .role-row { display: flex; gap: 16px; margin-top: 26px; }
+  .role-btn {
+    flex: 1; border: none; border-radius: 22px; padding: 26px 0;
+    font-size: 26px; font-weight: 800; letter-spacing: 4px; color: #fff;
+    box-shadow: 0 4px 16px rgba(0,0,0,.10); cursor: pointer;
+    opacity: .55; transition: transform .12s, opacity .12s, box-shadow .12s;
+  }
+  .role-btn:active { transform: scale(.96); }
+  .role-btn.husband { background: linear-gradient(160deg, #a8c8e8, #7fb0dd); }
+  .role-btn.wife { background: linear-gradient(160deg, #f9a8c0, #f472b6); }
+  .role-btn.selected { opacity: 1; box-shadow: 0 6px 20px rgba(244, 114, 182, .35), 0 0 0 3px rgba(244, 114, 182, .55); }
+
+  /* 主按鈕 */
+  .primary-btn {
+    margin-top: auto; width: 100%; border: none; border-radius: 999px;
+    padding: 20px 0; font-size: 24px; font-weight: 800; letter-spacing: 6px; color: #fff;
+    background: linear-gradient(160deg, #f9a8d4, #ec4899);
+    box-shadow: 0 8px 22px rgba(236, 72, 153, .35); cursor: pointer;
+  }
+  .primary-btn:active { transform: scale(.98); }
+  .primary-btn:disabled { opacity: .45; box-shadow: none; cursor: not-allowed; }
+  .primary-btn.ghost {
+    background: #fff; color: #ec4899; border: 2px solid #f9a8d4;
+    box-shadow: none; font-size: 18px; letter-spacing: 2px; padding: 16px 0; margin-top: 18px;
+  }
+
+  /* 待機畫面 */
+  .who {
+    align-self: center; background: #fff; border: 1.5px solid #f9a8d4; color: #c25a7e;
+    font-size: 17px; font-weight: 700; border-radius: 999px; padding: 8px 20px; margin-top: 18px;
+  }
+  .big-heart { text-align: center; font-size: 96px; color: #f9a8d4; margin: 52px 0 8px; animation: heartbeat 1.6s ease-in-out infinite; }
+  @keyframes heartbeat { 0%,100% { transform: scale(1); } 25% { transform: scale(1.08); } 45% { transform: scale(1); } }
+  .standby-title { text-align: center; font-size: 34px; font-weight: 800; color: #5b3a44; letter-spacing: 4px; }
+  .standby-sub { text-align: center; color: #a97b86; font-size: 16px; margin-top: 14px; }
+  .standby-note { text-align: center; color: #c9a3ad; font-size: 14px; margin-top: auto; padding-bottom: 6px; }
+  .demo-btn {
+    margin: 18px auto 0; display: block; border: 1.5px dashed #f9a8d4; background: transparent;
+    color: #d1809f; border-radius: 999px; padding: 10px 22px; font-size: 14px; cursor: pointer;
+  }
+
+  /* 作答畫面 */
+  .countdown {
+    width: 150px; height: 150px; margin: 22px auto 6px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fbcfe8, #f472b6 70%);
+    box-shadow: 0 10px 28px rgba(244, 114, 182, .4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 72px; font-weight: 800; color: #fff;
+  }
+  .countdown.low { background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 70%); animation: pulse .5s ease-in-out infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.05); } }
+  .question { text-align: center; font-size: 23px; font-weight: 800; line-height: 1.5; color: #5b3a44; margin: 18px 4px 22px; }
+  textarea {
+    width: 100%; min-height: 150px; resize: none; border: none; border-radius: 22px;
+    background: #fff; box-shadow: 0 4px 16px rgba(244, 114, 182, .16);
+    padding: 20px; font-size: 19px; line-height: 1.6; color: #5b3a44; outline: none;
+    font-family: inherit;
+  }
+  textarea::placeholder { color: #c9a3ad; }
+  textarea:disabled { background: #fdf2f5; color: #a97b86; }
+  .submit-row { margin-top: 20px; }
+  .sent-msg {
+    display: none; text-align: center; margin-top: 20px; padding: 16px;
+    background: #fff; border-radius: 16px; color: #c25a7e; font-size: 18px; font-weight: 700;
+    box-shadow: 0 4px 16px rgba(244, 114, 182, .16);
+  }
+  .sent-msg.show { display: block; }
+
+  /* 時間到畫面 */
+  .timeup { text-align: center; margin-top: 90px; }
+  .timeup h2 { font-size: 36px; font-weight: 800; color: #5b3a44; letter-spacing: 4px; }
+  .timeup p { color: #a97b86; font-size: 17px; margin-top: 16px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="bg-hearts" aria-hidden="true"><span>♥</span><span>♥</span><span>♥</span><span>♥</span><span>♥</span><span>♥</span></div>
+
+<div class="phone">
+
+  <!-- 1. 選擇頁面 -->
+  <section id="screen-select" class="screen active">
+    <h1>選擇你的隊伍</h1>
+    <label for="teamSelect">隊伍</label>
+    <select id="teamSelect">
+      <option value="1">第一隊</option>
+      <option value="2">第二隊</option>
+      <option value="3">第三隊</option>
+      <option value="4">第四隊</option>
+      <option value="5">第五隊</option>
+    </select>
+    <div class="role-row">
+      <button class="role-btn husband" id="roleHusband" type="button">老公</button>
+      <button class="role-btn wife" id="roleWife" type="button">老婆</button>
+    </div>
+    <p class="hint" id="roleHint" style="margin-top:18px;">請先選老公或老婆</p>
+    <button class="primary-btn" id="joinBtn" type="button" disabled>加入遊戲</button>
+  </section>
+
+  <!-- 2. 待機畫面 -->
+  <section id="screen-standby" class="screen">
+    <div class="who" id="standbyWho">第一隊 · 老公</div>
+    <div class="big-heart">♥</div>
+    <div class="standby-title">等待題目…</div>
+    <p class="standby-sub">輪到你們時，題目會出現在這裡</p>
+    <button class="demo-btn" id="demoBtn" type="button">測試：模擬出題</button>
+    <p class="standby-note">請把手機放在身邊，不要關掉頁面</p>
+  </section>
+
+  <!-- 3. 作答頁面 -->
+  <section id="screen-answer" class="screen">
+    <div class="who" id="answerWho">第一隊 · 老公</div>
+    <div class="countdown" id="countdown">10</div>
+    <h2 class="question" id="questionText">你們理想中的家庭財務規劃是什麼？</h2>
+    <textarea id="answerInput" placeholder="輸入你的答案…" maxlength="200"></textarea>
+    <div class="submit-row">
+      <button class="primary-btn" id="submitBtn" type="button">送出</button>
+    </div>
+    <div class="sent-msg" id="sentMsg">✓ 已送出，等另一半</div>
+  </section>
+
+  <!-- 4. 時間到 -->
+  <section id="screen-timeup" class="screen">
+    <div class="timeup">
+      <h2>時間到</h2>
+      <p>答案已鎖定<br>等主持人開獎</p>
+    </div>
+    <button class="primary-btn ghost" id="backBtn" type="button">回到待機</button>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  var screens = {
+    select: document.getElementById('screen-select'),
+    standby: document.getElementById('screen-standby'),
+    answer: document.getElementById('screen-answer'),
+    timeup: document.getElementById('screen-timeup')
+  };
+  var teamSelect = document.getElementById('teamSelect');
+  var roleHusband = document.getElementById('roleHusband');
+  var roleWife = document.getElementById('roleWife');
+  var joinBtn = document.getElementById('joinBtn');
+  var roleHint = document.getElementById('roleHint');
+  var standbyWho = document.getElementById('standbyWho');
+  var answerWho = document.getElementById('answerWho');
+  var demoBtn = document.getElementById('demoBtn');
+  var countdownEl = document.getElementById('countdown');
+  var questionText = document.getElementById('questionText');
+  var answerInput = document.getElementById('answerInput');
+  var submitBtn = document.getElementById('submitBtn');
+  var sentMsg = document.getElementById('sentMsg');
+  var backBtn = document.getElementById('backBtn');
+
+  var role = null;             // 'husband' | 'wife'
+  var timerId = null;
+  var remaining = 10;
+  var submitted = false;
+
+  // 測試用題目（未連線前輪流出，連線後由大螢幕指定）
+  var demoQuestions = [
+    '你們理想中的家庭財務規劃是什麼？',
+    '對方最喜歡的食物是什麼？',
+    '你們第一次約會是在哪裡？',
+    '對方最害怕的東西是什麼？'
+  ];
+  var demoIdx = 0;
+
+  function show(name) {
+    Object.keys(screens).forEach(function (k) { screens[k].classList.toggle('active', k === name); });
+    window.scrollTo(0, 0);
+  }
+  function teamName() { return ['第一隊','第二隊','第三隊','第四隊','第五隊'][Number(teamSelect.value) - 1]; }
+  function roleName() { return role === 'husband' ? '老公' : '老婆'; }
+  function whoText() { return teamName() + ' · ' + roleName(); }
+
+  function pickRole(r) {
+    role = r;
+    roleHusband.classList.toggle('selected', r === 'husband');
+    roleWife.classList.toggle('selected', r === 'wife');
+    joinBtn.disabled = false;
+    roleHint.textContent = '已選擇：' + whoText();
+  }
+  roleHusband.addEventListener('click', function () { pickRole('husband'); });
+  roleWife.addEventListener('click', function () { pickRole('wife'); });
+  teamSelect.addEventListener('change', function () {
+    if (role) roleHint.textContent = '已選擇：' + whoText();
+  });
+
+  joinBtn.addEventListener('click', function () {
+    if (!role) return;
+    standbyWho.textContent = whoText();
+    show('standby');
+  });
+
+  function startCountdown() {
+    stopCountdown();
+    remaining = 10;
+    countdownEl.textContent = remaining;
+    countdownEl.classList.remove('low');
+    timerId = setInterval(function () {
+      remaining -= 1;
+      if (remaining <= 0) {
+        countdownEl.textContent = '0';
+        stopCountdown();
+        lockAnswer();
+        show('timeup');
+        return;
+      }
+      countdownEl.textContent = remaining;
+      if (remaining <= 3) countdownEl.classList.add('low');
+    }, 1000);
+  }
+  function stopCountdown() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+  function lockAnswer() {
+    answerInput.disabled = true;
+    submitBtn.disabled = true;
+  }
+
+  function startQuestion() {
+    questionText.textContent = demoQuestions[demoIdx % demoQuestions.length];
+    demoIdx += 1;
+    answerWho.textContent = whoText();
+    answerInput.value = '';
+    answerInput.disabled = false;
+    submitBtn.disabled = false;
+    sentMsg.classList.remove('show');
+    submitted = false;
+    show('answer');
+    answerInput.focus();
+    startCountdown();
+  }
+  demoBtn.addEventListener('click', startQuestion);
+
+  submitBtn.addEventListener('click', function () {
+    if (submitted) return;
+    submitted = true;
+    lockAnswer();
+    sentMsg.classList.add('show');
+    // 倒數繼續跑，時間到自動切到「時間到」畫面
+  });
+
+  backBtn.addEventListener('click', function () {
+    standbyWho.textContent = whoText();
+    show('standby');
+  });
+})();
+</script>
+</body>
+</html>
