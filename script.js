@@ -1266,6 +1266,18 @@ teams[currentTeam].name;
 
 markActiveTile();
 
+updatePawnDance();
+
+}
+
+// 輪到的隊伍人偶跳舞，待命隊伍不動；走路時不跳（走路動畫優先）
+function updatePawnDance(){
+for(var i=0;i<teams.length;i++){
+var el=document.getElementById("piece"+i);
+if(!el) continue;
+var shouldDance=(i===currentTeam)&&!el.classList.contains("walking");
+el.classList.toggle("dancing",shouldDance);
+}
 }
 
 // -------------------------------
@@ -1491,6 +1503,8 @@ if(now>=target){
 
 piece.classList.remove("walking");
 
+updatePawnDance();
+
 finish();
 
 return;
@@ -1498,6 +1512,8 @@ return;
 }
 
 piece.classList.add("walking");
+
+updatePawnDance();
 
 const next=spaces[now+1];
 
