@@ -2058,8 +2058,8 @@ const cy=projectY(py+44);
 const vw=viewport.clientWidth;
 const vh=viewport.clientHeight;
 
-// 追焦：放大到 2 倍（ZOOM_MAX），平滑把目前移動中的隊伍置中
-const s=ZOOM_MAX;
+// 追焦：放大到 1.5 倍（FOCUS_SCALE），平滑把目前移動中的隊伍置中
+const s=Math.max(zoomMinScale(), Math.min(ZOOM_MAX, FOCUS_SCALE));
 const targetX=vw/2 - cx*s;
 const targetY=vh/2 - cy*s;
 
@@ -2134,8 +2134,8 @@ const sy=sPoints[0].y;
 const vw=viewport.clientWidth;
 const vh=viewport.clientHeight;
 
-// 縮放：聚焦放大到 2 倍（ZOOM_MAX），看清 START 與周圍角色
-const s=ZOOM_MAX;
+// 縮放：聚焦放大到 1.5 倍（FOCUS_SCALE），看清 START 與周圍角色
+const s=Math.max(zoomMinScale(), Math.min(ZOOM_MAX, FOCUS_SCALE));
 
 // 中心略偏右上，好讓位於 START 左/下方的角色也入鏡
 const fx=sx-60, fy=projectY(sy-40);
@@ -2281,6 +2281,9 @@ viewport.addEventListener("dragstart",e=>e.preventDefault());
 
 const ZOOM_MAX=2.0;
 
+// 聚焦倍率：載入後放大到 START、跟隨鏡頭放大到隊伍時用的倍率
+const FOCUS_SCALE=1.5;
+
 // 最小縮放：動態依目前地圖尺寸與 viewport 計算，
 // 永遠允許縮小到「完整看到整張遊戲地圖」（並留些空白邊），
 // 而非被固定數字卡住。
@@ -2418,13 +2421,7 @@ teams.forEach((team,index)=>{
         team.score;
 
 });
-// 載入不跑開場動畫，直接到 START 視角（2 倍聚焦）
-{
-    const t=cameraAtStart();
-    viewX=t.x; viewY=t.y; viewScale=t.s;
-    clampView();
-    applyView();
-}
+playIntro();
 
 window.addEventListener("resize",()=>{
 
