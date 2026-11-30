@@ -1503,6 +1503,8 @@ if(now>=target){
 
 piece.classList.remove("walking");
 
+piece.classList.remove("jump");
+
 updatePawnDance();
 
 finish();
