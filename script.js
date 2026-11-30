@@ -1506,7 +1506,7 @@ piece.style.left=(next.x+9+(currentTeam%2)*24)+"px";
 piece.style.top=(next.y-31+Math.floor(currentTeam/2)*24)+"px";
 
 // 金圈跟著小人走：等小人滑到格子才亮，不要預先亮在下一個格子
-// （小人 left/top 是 450ms 的 transition，這裡 430ms 時已幾乎走到底）
+// （小人 left/top 是 900ms 的 transition，這裡 860ms 時已幾乎走到底）
 
 spotlightTeam(currentTeam);
 
@@ -1522,7 +1522,7 @@ highlightCell(now + 1);
 
 moveStep(now+1,target,finish);
 
-},430);
+},860);
 
 }
 
