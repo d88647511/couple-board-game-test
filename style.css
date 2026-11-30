@@ -508,9 +508,26 @@ stroke-linejoin:round;
     pointer-events:none;
     z-index:4;
 }
-/* 細碎鵝卵石橋層：B 款設計的馬賽克小徑（小圓石密鋪，奶油／淡金／粉紅／米色），只在 19→20 與 29→LOVE 兩段銜接路 */
-#starLayer .road-pebble{
-opacity:.95;
+/* 石橋已烘焙進棋盤圖，不再用 SVG 小圓石（.road-pebble 已無作用，保留空殼避免舊版參照報錯） */
+
+/* 23 號遇見神：金光（2026-11-30：彭要求 23 號發金光）——金色光暈在格子後方呼吸般明暗 */
+.space[data-index="23"]::before{
+content:"";
+position:absolute;
+inset:-26px;
+background:radial-gradient(circle, rgba(255,214,64,.75), rgba(255,190,0,.35) 45%, rgba(255,190,0,0) 72%);
+border-radius:50%;
+pointer-events:none;
+z-index:0;
+animation:godGlow23 2.4s ease-in-out infinite;
+}
+.space[data-index="23"] .space-icon,
+.space[data-index="23"] .space-big{
+filter:drop-shadow(0 0 10px rgba(255,205,0,.95)) drop-shadow(0 0 22px rgba(255,180,0,.55));
+}
+@keyframes godGlow23{
+0%,100%{opacity:.6; transform:scale(.96);}
+50%{opacity:1; transform:scale(1.1);}
 }
 
 }
