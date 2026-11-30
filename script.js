@@ -572,6 +572,8 @@ let currentTeam = 0;
 
 let activeTeamCount = 5;
 
+let gameOver=false;
+
 const board = document.getElementById("board");
 
 const roadLayer = document.getElementById("roadLayer");
@@ -1427,6 +1429,8 @@ function pickDiceValue(team){
 
 rollBtn.addEventListener("click",()=>{
 
+if(gameOver) return;
+
 if(moving) return;
 
 updateNames();
@@ -1755,11 +1759,12 @@ const team=teams[currentTeam];
 
 if(team.position===spaces.length-1){
 
+gameOver=true;
+rollBtn.disabled=true;
+
 setTimeout(()=>{
 
-alert(
-"🏆 "+team.name+" 抵達終點！\n\n恭喜獲勝！"
-);
+showWinner();
 
 },300);
 
@@ -1805,6 +1810,22 @@ if(target>=spaces.length-1){
         setTimeout(()=>{ viewport.classList.remove("follow-cam"); },850);
         return;
     }
+}
+
+// 已觸發過的事件格：強制多走一格（只一次，不連鎖）
+const landed=spaces[target];
+const alreadyTriggered=(landed.blessing&&team.journey.hasMetGod)||(landed.trial&&team.journey.hasTrial);
+if(alreadyTriggered&&target<spaces.length-1){
+    const extraTarget=target+1;
+    moveStep(target,extraTarget,()=>{
+        team.position=extraTarget;
+        placePieces();
+        showQuestion();
+        checkWinner();
+        moving=false;
+        setTimeout(()=>{ viewport.classList.remove("follow-cam"); },850);
+    });
+    return;
 }
 
 placePieces();
@@ -2504,24 +2525,34 @@ const closeWinner=document.getElementById("closeWinner");
 
 function showWinner(){
 
-    let winner=teams[0];
+    let maxScore=-Infinity;
 
     teams.forEach((team,index)=>{
 
         if(index>=activeTeamCount) return;
 
-        if(team.score>winner.score){
+        if(team.score>maxScore){
 
-            winner=team;
+            maxScore=team.score;
 
         }
 
     });
 
-    winnerName.textContent="🥇 "+winner.name;
+    const winners=teams.filter((team,index)=>index<activeTeamCount&&team.score===maxScore);
+
+    const winnerTitle=document.getElementById("winnerTitle");
+
+    if(winnerTitle){
+
+        winnerTitle.textContent=winners.length>1?"🏆 並列冠軍 🏆":"🏆 冠軍誕生 🏆";
+
+    }
+
+    winnerName.textContent="🥇 "+winners.map(t=>t.name).join("、");
 
     winnerScore.textContent=
-    "總分："+winner.score+" 分";
+    "總分："+maxScore+" 分";
     bgm.pause();
 winnerSound.pause();
 winnerSound.currentTime = 0;
