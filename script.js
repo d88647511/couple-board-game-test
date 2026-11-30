@@ -570,9 +570,15 @@ journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[
 
 let currentTeam = 0;
 
-let activeTeamCount = 5;
+let activeTeamCount = 0;
 
 let gameOver=false;
+
+let ROOM_CODE = "";
+
+// 目前題目的 qid（作答同步用）與收到的答案快取
+let currentQid = 0;
+let answersCache = {};
 
 const board = document.getElementById("board");
 
@@ -1114,6 +1120,20 @@ function setActiveTeamCount(n) {
 
 }
 
+// 掃碼加入：某隊有人加入就啟用該隊（玩偶出現在 START 等待區）
+// 隊伍一旦啟用就保留，斷線也不會消失，可重新登入
+function activateTeamFromQR(teamIdx){
+    if(teamIdx<0||teamIdx>4) return;
+    if(teamIdx<activeTeamCount) return;
+    activeTeamCount=teamIdx+1;
+    if(currentTeam>=activeTeamCount){
+        currentTeam=activeTeamCount-1;
+        updateTurn();
+    }
+    updateTeamVisibility();
+    placePieces();
+}
+
 function updateTeamVisibility() {
 
     // 右側隊伍設定列
@@ -1364,9 +1384,48 @@ const excellentBtn=document.getElementById("excellentBtn");
 // 題目按鈕在頂層綁定一次（第一次出題前主持人遙控也能生效；
 // showQuestion 內不再重複綁定，forceGod/forceTrial 流程內仍會暫時覆寫）
 closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); };
-startAnswerBtn.onclick=()=>{ questionOverlay.classList.remove("show"); startCountdown(); };
+// 把目前題目推到 Firebase，讓手機端同步作答（10 秒倒數以 deadline 為準）
+function pushQuestionToFirebase(){
+    if(!ROOM_CODE) return;
+    const text=(overlayQuestion.textContent||"").trim();
+    if(!text) return;
+    const qid=Date.now();
+    currentQid=qid;
+    set(ref(db,"rooms/"+ROOM_CODE+"/question"),{
+        text:text,
+        teamIdx:currentTeam,
+        deadline:qid+10000,
+        qid:qid
+    }).catch((e)=>{ console.warn("題目推送失敗",e); });
+}
+
+startAnswerBtn.onclick=()=>{ questionOverlay.classList.remove("show"); pushQuestionToFirebase(); startCountdown(); };
 correctBtn.onclick=()=>{ addScore(currentTeam,1); questionOverlay.classList.remove("show"); };
 excellentBtn.onclick=()=>{ addScore(currentTeam,2); questionOverlay.classList.remove("show"); };
+
+// 開獎：把雙方答案顯示在開獎畫面（未作答顯示空白）
+function showReveal(){
+    const title=document.getElementById("revealTitle");
+    const husEl=document.getElementById("revealHusband");
+    const wifeEl=document.getElementById("revealWife");
+    const overlay=document.getElementById("revealOverlay");
+    if(!title||!husEl||!wifeEl||!overlay) return;
+    title.textContent=(overlayQuestion.textContent||"").trim();
+    const teamAns=(answersCache&&answersCache[currentTeam])||{};
+    const hus=(teamAns.husband&&teamAns.husband.qid===currentQid)?(teamAns.husband.text||""):"";
+    const wife=(teamAns.wife&&teamAns.wife.qid===currentQid)?(teamAns.wife.text||""):"";
+    if(hus){ husEl.textContent=hus; husEl.classList.remove("empty"); }
+    else { husEl.textContent="（未作答）"; husEl.classList.add("empty"); }
+    if(wife){ wifeEl.textContent=wife; wifeEl.classList.remove("empty"); }
+    else { wifeEl.textContent="（未作答）"; wifeEl.classList.add("empty"); }
+    overlay.classList.add("show");
+}
+
+// 開獎畫面的計分鈕：回題目畫面，讓主持人點 +1 / +2
+document.getElementById("revealScoreBtn").addEventListener("click",()=>{
+    document.getElementById("revealOverlay").classList.remove("show");
+    questionOverlay.classList.add("show");
+});
 
 let moving=false;
 let history = [];
@@ -1430,6 +1489,8 @@ function pickDiceValue(team){
 rollBtn.addEventListener("click",()=>{
 
 if(gameOver) return;
+
+if(activeTeamCount===0) return;
 
 if(moving) return;
 
@@ -1648,6 +1709,8 @@ document
 
 .addEventListener("click",()=>{
 
+if(activeTeamCount===0) return;
+
 currentTeam++;
 
 if(currentTeam>=activeTeamCount){
@@ -1737,7 +1800,7 @@ setTimeout(()=>{
 
 overlay.classList.remove("show");
 
-questionOverlay.classList.add("show");
+showReveal();
 
 },1200);
 
@@ -2650,6 +2713,20 @@ closeWinner.onclick=()=>{
         roomCode += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
     }
     if (roomCodeEl) roomCodeEl.textContent = "房間碼：" + roomCode;
+    ROOM_CODE = roomCode;
+
+    // 掃碼加入：監聽哪幾隊有人加入，自動啟用該隊（玩偶出現在 START 等待區）
+    // teams/{i}/active 由 answer.html 在玩家加入時寫入 true，斷線也不清除
+    for (let ti = 0; ti < 5; ti++) {
+        onValue(ref(db, "rooms/" + ROOM_CODE + "/teams/" + ti + "/active"), (snap) => {
+            if (snap.val() === true) activateTeamFromQR(ti);
+        });
+    }
+
+    // 作答同步：監聽手機送出的答案，快取起來供開獎畫面使用
+    onValue(ref(db, "rooms/" + ROOM_CODE + "/answers"), (snap) => {
+        answersCache = snap.val() || {};
+    });
 
     // 作答頁網址（同目錄 answer.html，帶房間碼）
     var answerUrl = new URL("answer.html", location.href);
