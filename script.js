@@ -2058,8 +2058,8 @@ const cy=projectY(py+44);
 const vw=viewport.clientWidth;
 const vh=viewport.clientHeight;
 
-// 追焦：保持目前縮放，平滑把目前移動中的隊伍置中
-const s=viewScale;
+// 追焦：放大到 2 倍（ZOOM_MAX），平滑把目前移動中的隊伍置中
+const s=ZOOM_MAX;
 const targetX=vw/2 - cx*s;
 const targetY=vh/2 - cy*s;
 
@@ -2134,9 +2134,8 @@ const sy=sPoints[0].y;
 const vw=viewport.clientWidth;
 const vh=viewport.clientHeight;
 
-// 縮放：讓 START 與其周圍的五位角色大約進入畫面
-const spread=340;   // 地圖座標半徑（涵蓋 START 圓格 + 扇形角色）
-const s=Math.max(zoomMinScale(), Math.min(ZOOM_MAX, Math.min(vw/(spread*2), vh/(spread*2))));
+// 縮放：聚焦放大到 2 倍（ZOOM_MAX），看清 START 與周圍角色
+const s=ZOOM_MAX;
 
 // 中心略偏右上，好讓位於 START 左/下方的角色也入鏡
 const fx=sx-60, fy=projectY(sy-40);
@@ -2382,10 +2381,9 @@ function zoomPtrEnd(e){
 viewport.addEventListener("pointerup",zoomPtrEnd);
 viewport.addEventListener("pointercancel",zoomPtrEnd);
 
-// Mac 觸控板雙指捏合 → 瀏覽器送出 ctrlKey + wheel
+// 滑鼠滾輪 / Mac 觸控板雙指捏合 → 縮放棋盤（錨點在游標位置）
+// Windows 滑鼠沒有觸控板，直接滾輪就能縮放；Mac 觸控板捏合一樣走這裡
 viewport.addEventListener("wheel",e=>{
-
-if(!e.ctrlKey && !e.metaKey) return;
 
 e.preventDefault();
 
@@ -2420,7 +2418,13 @@ teams.forEach((team,index)=>{
         team.score;
 
 });
-playIntro();
+// 載入不跑開場動畫，直接到 START 視角（2 倍聚焦）
+{
+    const t=cameraAtStart();
+    viewX=t.x; viewY=t.y; viewScale=t.s;
+    clampView();
+    applyView();
+}
 
 window.addEventListener("resize",()=>{
 
