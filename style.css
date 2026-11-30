@@ -1473,6 +1473,27 @@ transform-style:preserve-3d;
     z-index:0;
 }
 
+/* 金圈：跟著人偶走（人偶的子元素，人偶 left/top 過渡時一起滑動，零延遲）。
+   躺在棋盤平面上（不像人偶本體那樣反轉回來），所以 45° 視角下會被壓扁成橢圓，
+   就像畫在地面上的圓圈。只在輪到的隊伍身上顯示。 */
+.piece-ring{
+    position:absolute;
+    left:50%;
+    bottom:-70px;
+    width:140px;
+    height:140px;
+    transform:translateX(-50%);
+    border-radius:50%;
+    border:3px solid rgba(255,215,0,.95);
+    box-shadow:0 0 24px rgba(255,200,60,.9), 0 0 12px rgba(255,255,255,.8), inset 0 0 12px rgba(255,215,0,.35);
+    pointer-events:none;
+    z-index:0;
+    display:none;
+}
+.piece.active .piece-ring{
+    display:block;
+}
+
 /* 人偶本體：反轉回來站立，腳底貼在格子上 */
 .piece-figure{
     position:absolute;
@@ -3194,21 +3215,7 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
 .space.active{
     box-shadow:none;
 }
-/* 所在格的光圈：不再跟著格子橢圓形，只在人偶周圍畫一個小圓圈 */
-.space.active::after{
-    content:"";
-    position:absolute;
-    left:50%;
-    top:50%;
-    width:140px;
-    height:140px;
-    transform:translate(-50%,-50%);
-    border-radius:50%;
-    border:3px solid rgba(255,215,0,.95);
-    box-shadow:0 0 24px rgba(255,200,60,.9), 0 0 12px rgba(255,255,255,.8), inset 0 0 12px rgba(255,215,0,.35);
-    pointer-events:none;
-    z-index:6;
-}
+/* 所在格的光圈已改到人偶身上（.piece-ring，跟著人偶走、45° 視角呈橢圓），格子本身不再畫圈 */
 /* 數字與名稱去掉白底小 pill，直接印在棋盤圖上（像設計圖那樣） */
 .space-num{
     background:transparent !important;

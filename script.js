@@ -2554,10 +2554,14 @@ function highlightCell(index){
 }
 
 // 目前隊伍的格子發光：跟著輪到的隊伍走（還沒入場就亮 START）
+// 金圈改到人偶身上（.piece-ring）：圈是人偶的子元素，人偶走路時圈跟著一起滑動，零延遲
 function markActiveTile(){
     const t=teams[currentTeam];
     const idx=(t && t.entered) ? t.position : 0;
     highlightCell(idx);
+    for(let i=0;i<5;i++){
+        document.getElementById("piece"+i)?.classList.toggle("active", i===currentTeam);
+    }
 }
 
 // LOVE 愛心花圈：6 朵小花圍在愛心外（設計圖的花圈）
