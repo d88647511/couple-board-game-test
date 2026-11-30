@@ -1362,7 +1362,7 @@ padding:4px 16px;
 
 .space.active{
 
-transform:scale(1.08);
+transform:rotate(var(--tile-rot,0deg)) translateZ(12px) scale(1.08);
 
 border-color:#ffd700;
 
