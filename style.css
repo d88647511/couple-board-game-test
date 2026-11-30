@@ -1406,12 +1406,12 @@ z-index:-1;
 .space.god .space-name{background:rgba(255,244,200,.92);color:#8a6d1f;}
 .space.god .space-num{color:#8a6d1f;border-color:#ecd28a;}
 .space.trial{
-background:linear-gradient(165deg,#6e7789,#454f63 60%,#333d4f);
-border-color:rgba(40,50,65,.5);
+background:linear-gradient(165deg,#3a3a3a,#1a1a1a 60%,#000000);
+border-color:rgba(0,0,0,.6);
 box-shadow:
-inset 0 3px 5px rgba(255,255,255,.35),
-inset 0 -4px 8px rgba(20,30,45,.35),
-0 10px 0 #2e3748,
+inset 0 3px 5px rgba(255,255,255,.25),
+inset 0 -4px 8px rgba(0,0,0,.5),
+0 10px 0 #000000,
 0 16px 18px rgba(0,0,0,.2);
 }
 .space.trial .space-name{background:rgba(30,40,55,.55);color:#e8edf3;}
