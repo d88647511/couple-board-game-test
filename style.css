@@ -3249,11 +3249,14 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
 #boardArt{ display:none; }
 
 /* Logo 與字體收進格子內（2026-11-29）：圖上的鵝卵石較扁小，內容整組縮小才不會溢出上下緣 */
-.space-inner{ gap:4px; }
-.space-num{ font-size:16px; line-height:20px; padding:0 10px; }
-.space-icon{ width:56px; height:56px; }
-.space-name{ font-size:15px; padding:3px 8px; max-width:150px; }
-.space-big{ width:72px; height:72px; }
+/* 圖示/字體置中微調（2026-11-30）：圖示絕對置中在鵝卵石中心，數字在上、名稱在下，不再用 flex 整組置中（整組置中會讓圖示偏離石頭中心） */
+.space-inner{ display:block; }
+.space-num{ position:absolute; left:50%; top:5px; transform:translateX(-50%); font-size:16px; line-height:20px; padding:0 10px; }
+.space-icon{ position:absolute; left:50%; top:50%; width:56px; height:56px; transform:translate(-50%,-50%); }
+.space-name{ position:absolute; left:50%; bottom:5px; transform:translateX(-50%); font-size:15px; padding:3px 8px; max-width:150px; white-space:nowrap; }
+.space-big{ position:absolute; left:50%; top:50%; width:72px; height:72px; transform:translate(-50%,-50%); }
+/* LOVE 終點只有名稱，置中顯示 */
+.space.goal .space-name{ top:50%; bottom:auto; transform:translate(-50%,-50%); }
 
 /* 棋盤圖邊緣羽化（2026-11-30）：把圖片四邊柔化融入天空背景，不再有明顯的圖片邊界。
    石頭離圖邊最少還有 87px，羽化 70/90px 不會吃到石頭和愛心 */
