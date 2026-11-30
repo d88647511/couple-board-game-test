@@ -1183,7 +1183,7 @@ function placePieces() {
         const angle = (200 + t * 75) * Math.PI / 180;   // 200°~275°，扇形佈於 START 左上開放側（避開相鄰的 29、1 號格）
         const wx = cx + Math.cos(angle) * WAIT_R;
         const wy = cy + Math.sin(angle) * WAIT_R;
-        piece.style.left = (wx - 32) + "px";
+        piece.style.left = (wx - 55) + "px";
         piece.style.top = (wy - 58) + "px";
     });
 
@@ -1197,7 +1197,7 @@ function placePieces() {
         indices.forEach((idx, i) => {
             const piece = document.getElementById("piece" + idx);
             const { dx, dy } = getPieceOffset(count, i);
-            piece.style.left = (p.x + 9 + dx) + "px";
+            piece.style.left = (p.x - 14 + dx) + "px";
             piece.style.top = (p.y - 31 + dy) + "px";
         });
     });
@@ -1501,7 +1501,7 @@ piece.classList.add("walking");
 
 const next=spaces[now+1];
 
-piece.style.left=(next.x+9+(currentTeam%2)*24)+"px";
+piece.style.left=(next.x-14+(currentTeam%2)*24)+"px";
 
 piece.style.top=(next.y-31+Math.floor(currentTeam/2)*24)+"px";
 
@@ -1950,7 +1950,7 @@ if(!piece) return;
 const px=parseFloat(piece.style.left)||0;
 const py=parseFloat(piece.style.top)||0;
 
-const cx=px+32;
+const cx=px+55;
 const cy=projectY(py+44);
 
 const vw=viewport.clientWidth;
