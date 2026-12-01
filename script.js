@@ -1507,15 +1507,46 @@ function pickRandomFrom(arr, used){
         : arr[Math.floor(Math.random()*arr.length)];
 }
 
+// 全場去重（2026-12-01）：所有隊伍已抽過的神題 / 試煉題合併成一份清單，
+// 抽題時排除全場已用過的，跨隊也不重複。清單是從隊伍資料算出來的，
+// 所以 Undo 與自動存檔不用另外處理（隊伍資料還原，清單就跟著還原）。
+function allUsedGodQuestions(){
+    const used=[];
+    teams.forEach(t=>{ if(t.journey&&t.journey.usedGodQuestions) used.push(...t.journey.usedGodQuestions); });
+    return used;
+}
+function allUsedTrialQuestions(){
+    const used=[];
+    teams.forEach(t=>{ if(t.journey&&t.journey.usedTrialQuestions) used.push(...t.journey.usedTrialQuestions); });
+    return used;
+}
+
 
 function forceGod(team){
     return new Promise(async resolve=>{
         await showGodAnimation();
-        const gq=pickRandomFrom(godQuestions, team.journey.usedGodQuestions);
+        const gq=pickRandomFrom(godQuestions, allUsedGodQuestions());
         team.journey.usedGodQuestions.push(gq);
         team.journey.hasMetGod=true;
         questionBox.textContent="✝️ 遇見神\n"+gq;
         overlayQuestion.textContent="✝️ 遇見神\n"+gq;
+        questionOverlay.classList.add("show");
+        const handler=()=>{ resolve(); };
+        closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); handler(); };
+        correctBtn.onclick=()=>{ addScore(currentTeam,1); questionOverlay.classList.remove("show"); handler(); };
+        excellentBtn.onclick=()=>{ addScore(currentTeam,2); questionOverlay.classList.remove("show"); handler(); };
+    });
+}
+
+// 終點補完用：強制婚姻試煉（類比 forceGod，終點直接出題、不送回）
+function forceTrial(team){
+    return new Promise(async resolve=>{
+        await showTrialAnimation();
+        const tq=pickRandomFrom(trialQuestions, allUsedTrialQuestions());
+        team.journey.usedTrialQuestions.push(tq);
+        team.journey.hasTrial=true;
+        questionBox.textContent="🌑 婚姻試煉\n"+tq;
+        overlayQuestion.textContent="🌑 婚姻試煉\n"+tq;
         questionOverlay.classList.add("show");
         const handler=()=>{ resolve(); };
         closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); handler(); };
@@ -1730,7 +1761,7 @@ const currentSpace = spaces[team.position];
 if(currentSpace.blessing){
     if(!team.journey.hasMetGod){
         await showGodAnimation();
-        const available=godQuestions.filter(q=>!team.journey.usedGodQuestions.includes(q));
+        const available=godQuestions.filter(q=>!allUsedGodQuestions().includes(q));
         const gq=available.length>0
             ? available[Math.floor(Math.random()*available.length)]
             : godQuestions[Math.floor(Math.random()*godQuestions.length)];
@@ -1746,7 +1777,7 @@ if(currentSpace.blessing){
 if(currentSpace.trial){
     if(!team.journey.hasTrial){
         await showTrialAnimation();
-        const available=trialQuestions.filter(q=>!team.journey.usedTrialQuestions.includes(q));
+        const available=trialQuestions.filter(q=>!allUsedTrialQuestions().includes(q));
         const tq=available.length>0
             ? available[Math.floor(Math.random()*available.length)]
             : trialQuestions[Math.floor(Math.random()*trialQuestions.length)];
@@ -1930,21 +1961,20 @@ const beginMove=()=>{
 
 moveStep(team.position,target,async ()=>{
 
-const startPos=team.position;
 team.position=target;
 
-// LOVE 終點前：只強制遇見神
+// 終點補完（2026-12-01 改版）：走到 LOVE 就是終點，絕對不送回。
+// 若還沒遇到神或試煉，直接在終點出題（當作完賽儀式），答完再結算。
+// 正常情況下保底骰已保證終點前各遇到一次，這裡只是防萬一。
 if(target>=spaces.length-1){
     if(!team.journey.hasMetGod){
-        team.position=startPos;
-        placePieces();
         await showBlessingLead();
         await forceGod(team);
         placePieces();
-        moving=false;
-        saveGame();
-        setTimeout(()=>{ viewport.classList.remove("follow-cam"); },850);
-        return;
+    }
+    if(!team.journey.hasTrial){
+        await forceTrial(team);
+        placePieces();
     }
 }
 
