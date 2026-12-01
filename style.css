@@ -1592,11 +1592,88 @@ transform-style:preserve-3d;
 
 
 @keyframes walkBob {
-    0%, 100% { transform: translateY(0) rotate(2deg); }
-    50% { transform: translateY(-3px) rotate(-2deg); }
+    0%, 100% { transform: translateY(0) rotate(1.5deg) scale(1); }
+    50% { transform: translateY(-4px) rotate(-1.5deg) scale(1.01); }
 }
 
-.piece.walking .piece-doll { animation: walkBob .43s ease-in-out infinite; }
+.piece.walking .piece-doll { animation: walkBob .86s ease-in-out infinite; }
+
+/* 落地回饋：抵達終點格時的小壓縮再彈回（2026-12-01 質感提升） */
+@keyframes landSquash {
+    0% { transform: translateY(0) scale(1, 1); }
+    30% { transform: translateY(2px) scale(1.12, .82); }
+    60% { transform: translateY(-3px) scale(.96, 1.05); }
+    100% { transform: translateY(0) scale(1, 1); }
+}
+.piece.land .piece-doll { animation: landSquash .38s ease-out; }
+
+/* 神格／試煉格呼吸微光（2026-12-01 質感提升；23 號沿用自己的強金光，不受這組影響） */
+.space.god::before{
+content:"";
+position:absolute;
+inset:-22px;
+background:radial-gradient(circle, rgba(255,214,64,.55), rgba(255,190,0,.25) 45%, rgba(255,190,0,0) 70%);
+border-radius:50%;
+pointer-events:none;
+z-index:0;
+animation:tileGlow 2.8s ease-in-out infinite;
+}
+.space.trial::before{
+content:"";
+position:absolute;
+inset:-22px;
+background:radial-gradient(circle, rgba(150,120,255,.45), rgba(120,80,220,.22) 45%, rgba(120,80,220,0) 70%);
+border-radius:50%;
+pointer-events:none;
+z-index:0;
+animation:tileGlow 3.2s ease-in-out infinite;
+}
+@keyframes tileGlow{
+0%,100%{opacity:.45; transform:scale(.94);}
+50%{opacity:.9; transform:scale(1.06);}
+}
+
+/* 櫻花瓣層（2026-12-01 質感提升）：蓋在棋盤上方、不擋點擊 */
+#petalLayer{
+position:absolute;
+inset:0;
+overflow:hidden;
+pointer-events:none;
+z-index:60;
+}
+.petal{
+position:absolute;
+top:-24px;
+border-radius:60% 0 60% 60%;
+background:linear-gradient(135deg, rgba(255,183,213,.9), rgba(255,143,178,.75));
+box-shadow:0 0 6px rgba(255,170,200,.5);
+opacity:0;
+animation:petalFall linear infinite;
+}
+@keyframes petalFall{
+0%{opacity:0; transform:translateY(-24px) translateX(0) rotate(0deg);}
+8%{opacity:.9;}
+85%{opacity:.85;}
+100%{opacity:0; transform:translateY(105vh) translateX(48px) rotate(340deg);}
+}
+
+/* 得分飄字（2026-12-01 質感提升）：從人偶頭頂飄起 */
+@keyframes scoreFloatUp{
+0%{opacity:0; transform:translate(-50%,0) scale(.8);}
+15%{opacity:1; transform:translate(-50%,-14px) scale(1.12);}
+100%{opacity:0; transform:translate(-50%,-84px) scale(1);}
+}
+.score-float{
+position:fixed;
+z-index:10000;
+pointer-events:none;
+transform:translate(-50%,0);
+font-size:34px;
+font-weight:900;
+color:#ff5a8a;
+text-shadow:0 2px 8px rgba(255,90,138,.5), 0 0 2px #fff;
+animation:scoreFloatUp 1.1s ease-out forwards;
+}
 
 /* =========================
    右側控制面板
@@ -1866,16 +1943,17 @@ box-shadow:
 @keyframes diceRoll{
 
 0%{transform:rotate(0deg) scale(1);}
-20%{transform:rotate(90deg) scale(1.12);}
-40%{transform:rotate(180deg) scale(.92);}
-60%{transform:rotate(270deg) scale(1.12);}
-80%{transform:rotate(330deg);}
-100%{transform:rotate(360deg);}
+15%{transform:rotate(140deg) scale(1.18) translateY(-6px);}
+30%{transform:rotate(260deg) scale(.94) translateY(2px);}
+45%{transform:rotate(400deg) scale(1.14) translateY(-4px);}
+60%{transform:rotate(540deg) scale(.96);}
+75%{transform:rotate(640deg) scale(1.08) translateY(-2px);}
+100%{transform:rotate(720deg) scale(1);}
 }
 
 #dice.rolling{
 
-animation:diceRoll .6s ease;
+animation:diceRoll .7s ease;
 
 }
 
