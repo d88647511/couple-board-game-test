@@ -14,6 +14,7 @@ const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
 const applauseSound = new Audio("Applause.mp3");
+applauseSound.volume = 0.8;
 
 function playConfetti() {
 
@@ -1309,7 +1310,7 @@ let resumeBgm = false;
 const heartSound = new Audio("heart.mp3");
 const endSound = new Audio("end.mp3");
 
-endSound.volume = 1.0;
+endSound.volume = 0.7;
 
 endSound.onended = () => {
     if (resumeBgm) {
@@ -1318,18 +1319,18 @@ endSound.onended = () => {
 };
 
 heartSound.loop = true;
-heartSound.volume = 0.8;
+heartSound.volume = 0.5;
 
 const diceSound = new Audio("dice.mp3");
 
-diceSound.volume = 0.8;
+diceSound.volume = 0.7;
 // 預載骰子音效：頁面一開就開始載，否則第一次擲骰要等音檔下載，骰子先轉、聲音才出。
 diceSound.preload = "auto";
 diceSound.load();
 
 const winnerSound = new Audio("winner.mp3");
 
-winnerSound.volume = 1.0;
+winnerSound.volume = 0.8;
 
 // 遇見神音效：神聖鐘聲琶音（god-sound-data.js，base64 data URI 內嵌；
 // 原始 MP3 母檔在 ~/workspace/god-event.mp3）
@@ -1354,6 +1355,84 @@ function playEventSound(type){
 function stopEventSound(type){
     if(type==="god"){ godEventSound.pause(); godEventSound.currentTime=0; }
     else if(type==="trial"){ trialEventSound.pause(); trialEventSound.currentTime=0; }
+}
+
+// -------------------------------
+// 質感提升（2026-12-01）：輕量合成音效（走路／落地）＋櫻花瓣＋得分飄字
+// 不新增音檔（push 只能推文字檔），用 Web Audio API 即時合成。
+// -------------------------------
+let _audioCtx = null;
+function _getAudioCtx(){
+    if(!_audioCtx){
+        try{ _audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ _audioCtx = null; }
+    }
+    if(_audioCtx && _audioCtx.state === "suspended") _audioCtx.resume().catch(()=>{});
+    return _audioCtx;
+}
+// 走路：輕柔的短促敲擊（每一步）
+function playStepSound(){
+    const ctx = _getAudioCtx();
+    if(!ctx) return;
+    try{
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(190, t);
+        osc.frequency.exponentialRampToValueAtTime(140, t + 0.07);
+        gain.gain.setValueAtTime(0.22, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.1);
+    }catch(e){}
+}
+// 落地：低沉柔軟的頓點（抵達終點格時）
+function playLandSound(){
+    const ctx = _getAudioCtx();
+    if(!ctx) return;
+    try{
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(120, t);
+        osc.frequency.exponentialRampToValueAtTime(70, t + 0.16);
+        gain.gain.setValueAtTime(0.3, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.22);
+    }catch(e){}
+}
+
+// 櫻花瓣：12 片，位置／大小／速度／延遲隨機，CSS 動畫驅動
+(function createPetals(){
+    const layer = document.getElementById("petalLayer");
+    if(!layer) return;
+    for(let i = 0; i < 12; i++){
+        const p = document.createElement("div");
+        p.className = "petal";
+        const size = 9 + Math.random() * 7;
+        p.style.width = size + "px";
+        p.style.height = size + "px";
+        p.style.left = (Math.random() * 96) + "%";
+        p.style.animationDuration = (11 + Math.random() * 9) + "s";
+        p.style.animationDelay = (-Math.random() * 18) + "s";
+        layer.appendChild(p);
+    }
+})();
+
+// 得分飄字：從該隊人偶頭頂飄起 +1 / +2
+function floatScore(index, point){
+    const piece = document.getElementById("piece" + index);
+    if(!piece) return;
+    const r = piece.getBoundingClientRect();
+    const el = document.createElement("div");
+    el.className = "score-float";
+    el.textContent = "+" + point;
+    el.style.left = (r.left + r.width / 2) + "px";
+    el.style.top = (r.top - 6) + "px";
+    document.body.appendChild(el);
+    setTimeout(()=>{ el.remove(); }, 1200);
 }
 
 const musicBtn=document.getElementById("musicBtn");
@@ -1669,6 +1748,11 @@ piece.classList.remove("walking");
 
 piece.classList.remove("jump");
 
+// 落地回饋（2026-12-01 質感提升）：壓縮彈回＋落地音
+piece.classList.add("land");
+playLandSound();
+setTimeout(()=>{ piece.classList.remove("land"); }, 420);
+
 updatePawnDance();
 
 finish();
@@ -1678,6 +1762,9 @@ return;
 }
 
 piece.classList.add("walking");
+
+// 走路音效（2026-12-01 質感提升）：每一步輕敲一下
+playStepSound();
 
 updatePawnDance();
 
@@ -1847,6 +1934,9 @@ function addScore(index,point=1){
     // 隊伍設定右側分數
     document.getElementById("teamScore"+index).textContent =
         teams[index].score;
+
+    // 得分飄字（2026-12-01 質感提升）：從該隊人偶頭頂飄起
+    floatScore(index, point);
 
     saveGame();
 
