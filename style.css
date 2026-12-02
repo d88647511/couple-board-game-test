@@ -2042,13 +2042,14 @@ box-shadow:
 
 @keyframes diceRoll{
 
-0%{transform:rotate(0deg) scale(1);}
-15%{transform:rotate(140deg) scale(1.18) translateY(-6px);}
-30%{transform:rotate(260deg) scale(.94) translateY(2px);}
-45%{transform:rotate(400deg) scale(1.14) translateY(-4px);}
-60%{transform:rotate(540deg) scale(.96);}
-75%{transform:rotate(640deg) scale(1.08) translateY(-2px);}
-100%{transform:rotate(720deg) scale(1);}
+0%{transform:translateY(0) rotate(0deg) scale(1);}
+12%{transform:translateY(-26px) rotate(120deg) scale(1.12);}
+25%{transform:translateY(0) rotate(240deg) scale(1.14,.86);}
+37%{transform:translateY(-18px) rotate(360deg) scale(1.08);}
+50%{transform:translateY(0) rotate(480deg) scale(1.12,.88);}
+62%{transform:translateY(-10px) rotate(580deg) scale(1.05);}
+75%{transform:translateY(0) rotate(660deg) scale(1.08,.92);}
+100%{transform:translateY(0) rotate(720deg) scale(1);}
 }
 
 #dice.rolling{
