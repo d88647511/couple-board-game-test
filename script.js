@@ -1198,6 +1198,7 @@ function placePieces() {
         const wy = cy + Math.sin(angle) * WAIT_R;
         piece.style.left = (wx - 55) + "px";
         piece.style.top = (wy - 58) + "px";
+        piece.style.scale = "1";
     });
 
     // 已入場：為每個位置的棋子計算偏移並定位
@@ -1206,46 +1207,52 @@ function placePieces() {
         const baseIdx = indices[0];
         const p = spaces[teams[baseIdx].position];
 
-        // 計算每個棋子的視覺偏移
+        // 計算每個棋子的視覺偏移（同格多隊時縮小＋拉開，避免重疊）
         indices.forEach((idx, i) => {
             const piece = document.getElementById("piece" + idx);
             const { dx, dy } = getPieceOffset(count, i);
             piece.style.left = (p.x - 14 + dx) + "px";
             piece.style.top = (p.y - 31 + dy) + "px";
+            piece.style.scale = String(getPieceScale(count));
         });
     });
 
     markActiveTile();
 }
 
+// 同格多隊：人偶縮小＋拉開，避免 110px 大人偶互相重疊
+// （格子約 180x130，人偶 110 寬；不縮小只拉開會擠出格子外）
+function getPieceScale(count){
+    if(count<=1) return 1;
+    if(count===2) return 0.7;
+    if(count===3) return 0.6;
+    if(count===4) return 0.55;
+    return 0.5;
+}
 function getPieceOffset(count, i) {
-    const spacing = 34; // 基礎間距
-    const radius = 26;  // 排列半徑
-
     if (count === 1) {
         return { dx: 0, dy: 0 };
     }
     if (count === 2) {
-        // 左右排列
-        return { dx: (i === 0 ? -spacing/2 : spacing/2), dy: 0 };
+        // 左右排列，間距 96（縮小後人偶寬約 77，不重疊）
+        return { dx: (i === 0 ? -48 : 48), dy: 0 };
     }
     if (count === 3) {
-        // 三角形排列
-        const angles = [-Math.PI/2, Math.PI/6, 5*Math.PI/6];
-        return { dx: Math.cos(angles[i]) * radius, dy: Math.sin(angles[i]) * radius };
+        // 橫排三人，間距 72（縮小後人偶寬約 66，不重疊）
+        return { dx: (i - 1) * 72, dy: 0 };
     }
     if (count === 4) {
-        // 2x2 方陣
+        // 2x2 方陣，橫間距 80、縱間距 96（縱向以 45° 壓縮計，腳底間距約 68，略大於人偶高 64）
         const row = Math.floor(i / 2);
         const col = i % 2;
         return {
-            dx: (col - 0.5) * spacing,
-            dy: (row - 0.5) * spacing
+            dx: (col - 0.5) * 80,
+            dy: (row - 0.5) * 96
         };
     }
-    // 5人以上：圓形均勻分佈
+    // 5人：五邊形均勻分佈，半徑 55
     const angle = (i / count) * 2 * Math.PI - Math.PI/2;
-    return { dx: Math.cos(angle) * radius, dy: Math.sin(angle) * radius };
+    return { dx: Math.cos(angle) * 55, dy: Math.sin(angle) * 55 };
 }
 
 // -------------------------------
