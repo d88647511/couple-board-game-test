@@ -2616,7 +2616,57 @@ teams.forEach((team,index)=>{
         team.score;
 
 });
-playIntro();
+
+// -------------------------------
+// 起始介面（2026-12-02）：開場動畫不再自動跑，改由起始介面的按鈕觸發。
+// 有存檔顯示「繼續遊戲」＋「新遊戲」，沒存檔只顯示「開始遊戲」。
+// 「新遊戲」用 clearSave + reload（沿用「返回大廳」的做法），
+// reload 前寫 sessionStorage 旗標，載入後自動開始，不用再點一次。
+// -------------------------------
+(function setupStartScreen(){
+    const screen = document.getElementById("startScreen");
+    if(!screen) return;
+    if(typeof START_SCREEN_IMG_DATA_URI !== "undefined"){
+        screen.style.backgroundImage = 'url("' + START_SCREEN_IMG_DATA_URI + '")';
+    }
+    const continueBtn = document.getElementById("startContinueBtn");
+    const newBtn = document.getElementById("startNewBtn");
+    const howBtn = document.getElementById("startHowBtn");
+    const howModal = document.getElementById("howToModal");
+    const howCloseBtn = document.getElementById("howToCloseBtn");
+    const hasSave = !!loadSave();
+    if(hasSave && continueBtn) continueBtn.style.display = "block";
+    if(hasSave && newBtn) newBtn.textContent = "▶ 新遊戲";
+    function hideStart(){
+        screen.classList.add("hidden");
+        setTimeout(()=>{ screen.style.display = "none"; }, 650);
+    }
+    if(newBtn) newBtn.addEventListener("click", ()=>{
+        if(hasSave){
+            clearSave();
+            try{ sessionStorage.setItem("cbgt_autostart", "1"); }catch(e){}
+            location.reload();
+            return;
+        }
+        hideStart();
+        playIntro();
+    });
+    if(continueBtn) continueBtn.addEventListener("click", ()=>{
+        hideStart();
+        // 繼續遊戲：不跑 10 秒開場，直接聚焦到輪到的隊伍
+        spotlightTeam(currentTeam);
+    });
+    if(howBtn && howModal) howBtn.addEventListener("click", ()=>{ howModal.classList.add("show"); });
+    if(howCloseBtn && howModal) howCloseBtn.addEventListener("click", ()=>{ howModal.classList.remove("show"); });
+    if(howModal) howModal.addEventListener("click", (e)=>{ if(e.target === howModal) howModal.classList.remove("show"); });
+    // 新遊戲 reload 後自動開始（旗標用完即清）
+    let autostart = false;
+    try{ autostart = sessionStorage.getItem("cbgt_autostart") === "1"; sessionStorage.removeItem("cbgt_autostart"); }catch(e){}
+    if(autostart){
+        hideStart();
+        playIntro();
+    }
+})();
 
 window.addEventListener("resize",()=>{
 

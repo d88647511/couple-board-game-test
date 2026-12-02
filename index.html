@@ -560,8 +560,35 @@ value="第五隊">
 <script src="trial-sound-data.js?v=1"></script>
 <script src="couple-data.js?v=1"></script>
 <script src="bg-data.js?v=1"></script>
+<!-- 起始介面（2026-12-02）：全螢幕標題畫面，底圖是水彩夫妻牽手圖（標題已在圖中） -->
+<div id="startScreen">
+    <div class="startBtns">
+        <button type="button" id="startContinueBtn" class="startBtn primary">▶ 繼續遊戲</button>
+        <button type="button" id="startNewBtn" class="startBtn primary">▶ 開始遊戲</button>
+        <button type="button" id="startHowBtn" class="startBtn ghost">📖 玩法說明</button>
+    </div>
+</div>
+
+<!-- 玩法說明 -->
+<div id="howToModal">
+    <div class="howToCard">
+        <h2>💕 玩法說明</h2>
+        <p>夫妻一起走完 31 格，抵達 <b>LOVE 終點</b>，分數最高的隊伍獲勝（同分並列冠軍）。</p>
+        <ul>
+            <li>🎲 <b>擲骰走棋</b>：輪流擲骰子，走到哪格就回答那格的問題。</li>
+            <li>✝️ <b>遇見神（金色格）</b>：回答一道開放問題，分享彼此的心意。</li>
+            <li>🌑 <b>婚姻試煉（黑色格）</b>：兩人合作完成一個小挑戰。</li>
+            <li>📱 <b>掃碼作答</b>：用手機掃右上角 QR 碼加入隊伍，題目出現後 10 秒內在手機上作答。</li>
+            <li>🏆 <b>計分</b>：主持人依回答給 +1 或 +2 分。</li>
+            <li>🔄 <b>重複事件格</b>：已經觸發過的事件格再踩到，多走一格。</li>
+        </ul>
+        <button type="button" id="howToCloseBtn" class="startBtn primary">知道了</button>
+    </div>
+</div>
+
 <script src="board-img-data.js?v=8"></script>
 <script src="pawn-data.js?v=4"></script>
-<script type="module" src="script.js?v=46"></script>
+<script src="start-screen-data.js?v=1"></script>
+<script type="module" src="script.js?v=47"></script>
 </body>
 </html>
