@@ -1304,6 +1304,12 @@ el.classList.toggle("dancing",shouldDance);
 
 const dice=document.getElementById("dice");
 
+// 真骰子點數（2026-12-02）：改 data-face 亮對應的點，存檔仍存 "1"–"6" 字串不變
+function setDiceFace(value){
+    const v=parseInt(value,10);
+    if(dice) dice.dataset.face = (v>=1 && v<=6) ? String(v) : "1";
+}
+
 const rollBtn=document.getElementById("rollBtn");
 const bgm=document.getElementById("bgm");
 let resumeBgm = false;
@@ -1513,7 +1519,7 @@ function saveGame(){
             currentTeam,
             activeTeamCount,
             gameOver,
-            dice: dice.textContent,
+            dice: dice.dataset.face || "1",
             roomCode: ROOM_CODE,
             history
         }));
@@ -1556,7 +1562,7 @@ function restoreGame(){
     if(activeTeamCount > 0 && currentTeam >= activeTeamCount) currentTeam = activeTeamCount - 1;
     gameOver = !!data.gameOver;
     if(Array.isArray(data.history)) history = data.history;
-    if(typeof data.dice === "string") dice.textContent = data.dice;
+    if(typeof data.dice === "string") setDiceFace(data.dice);
     // 隊名已寫回輸入框，這裡再同步計分板上的隊名
     updateNames();
     updateTeamVisibility();
@@ -1675,7 +1681,7 @@ history.push({
 
     currentTeam,
 
-    dice: dice.textContent,
+    dice: dice.dataset.face || "1",
 
     teams: JSON.parse(JSON.stringify(teams))
 
@@ -1696,7 +1702,7 @@ const timer=setInterval(()=>{
 
 value=Math.floor(Math.random()*6)+1;
 
-dice.textContent=value;
+setDiceFace(value);
 
 },70);
 
@@ -1704,7 +1710,7 @@ setTimeout(()=>{
 
 clearInterval(timer);
 
-dice.textContent=finalValue;
+setDiceFace(finalValue);
 
 dice.classList.remove("rolling");
 
@@ -2895,7 +2901,7 @@ const state = history.pop();
 currentTeam = state.currentTeam;
 
 // 恢復骰子
-dice.textContent = state.dice;
+setDiceFace(state.dice);
 
     // 恢復隊伍資料
    state.teams.forEach((team,index)=>{

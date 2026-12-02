@@ -2018,15 +2018,15 @@ height:80px;
 
 margin:8px auto 12px;
 
-display:flex;
+display:grid;
 
-justify-content:center;
+grid-template-columns:repeat(3,1fr);
 
-align-items:center;
+grid-template-rows:repeat(3,1fr);
 
-font-size:38px;
+padding:12px;
 
-font-weight:900;
+box-sizing:border-box;
 
 background:white;
 
@@ -2039,6 +2039,22 @@ box-shadow:
 0 10px 18px rgba(0,0,0,.15);
 
 }
+
+/* 真骰子點數（2026-12-02）：3x3 點位，data-face 決定亮哪些點 */
+.pip{
+width:14px;
+height:14px;
+border-radius:50%;
+background:#2b2b2b;
+place-self:center;
+visibility:hidden;
+}
+#dice[data-face="1"] .pip:nth-child(5){visibility:visible;}
+#dice[data-face="2"] .pip:nth-child(1),#dice[data-face="2"] .pip:nth-child(9){visibility:visible;}
+#dice[data-face="3"] .pip:nth-child(1),#dice[data-face="3"] .pip:nth-child(5),#dice[data-face="3"] .pip:nth-child(9){visibility:visible;}
+#dice[data-face="4"] .pip:nth-child(1),#dice[data-face="4"] .pip:nth-child(3),#dice[data-face="4"] .pip:nth-child(7),#dice[data-face="4"] .pip:nth-child(9){visibility:visible;}
+#dice[data-face="5"] .pip:nth-child(1),#dice[data-face="5"] .pip:nth-child(3),#dice[data-face="5"] .pip:nth-child(5),#dice[data-face="5"] .pip:nth-child(7),#dice[data-face="5"] .pip:nth-child(9){visibility:visible;}
+#dice[data-face="6"] .pip:nth-child(1),#dice[data-face="6"] .pip:nth-child(3),#dice[data-face="6"] .pip:nth-child(4),#dice[data-face="6"] .pip:nth-child(6),#dice[data-face="6"] .pip:nth-child(7),#dice[data-face="6"] .pip:nth-child(9){visibility:visible;}
 
 @keyframes diceRoll{
 
