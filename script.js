@@ -227,7 +227,11 @@ onValue(ref(db, "host/showq"), (snapshot) => {
 
     if (snapshot.val() === true) {
 
-        document.getElementById("qBtn").click();
+        // 原 qBtn 邏輯：把目前題目顯示在全螢幕題目層（qBtn 已隨底部列移除）
+        if(!questionOverlay.classList.contains("show")){
+            overlayQuestion.textContent=questionBox.textContent;
+            questionOverlay.classList.add("show");
+        }
 
     }
 
@@ -2745,25 +2749,6 @@ questionBox.textContent=
 // -------------------------------
 // 底部工具列
 // -------------------------------
-
-document.getElementById("sfxBtn").addEventListener("click",()=>{
-    musicBtn.click();
-});
-
-document.getElementById("qBtn").addEventListener("click",()=>{
-    if(!questionOverlay.classList.contains("show")){
-        overlayQuestion.textContent=questionBox.textContent;
-        questionOverlay.classList.add("show");
-    }
-});
-
-document.getElementById("scoreBtn").addEventListener("click",()=>{
-    const card=document.getElementById("scoreBoard").closest(".card");
-    card.scrollIntoView({behavior:"smooth",block:"nearest"});
-    card.style.transition="box-shadow .3s";
-    card.style.boxShadow="0 0 0 3px #ffb6d5";
-    setTimeout(()=>{card.style.boxShadow="";},900);
-});
 
 document.getElementById("rulesBtn").addEventListener("click",()=>{
     alert(

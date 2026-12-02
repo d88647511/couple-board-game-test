@@ -185,7 +185,7 @@ main{
 
 display:flex;
 
-height:calc(100vh - 64px - 52px);
+height:calc(100vh - 64px);
 
 }
 
@@ -1782,7 +1782,7 @@ font-size:18px;
 
 #rightPanel{
 
-width:280px;
+width:230px;
 
 flex-shrink:0;
 
@@ -2646,72 +2646,30 @@ transform:scale(.97);
    底部工具列
 ========================= */
 
-#bottomBar{
-
-position:fixed;
-
-left:0;
-
-right:0;
-
-bottom:0;
-
-height:52px;
-
-display:flex;
-
-justify-content:center;
-
-align-items:center;
-
-gap:24px;
-
-background:rgba(12,28,58,.8);
-
-backdrop-filter:blur(10px);
-
-border-top:1px solid rgba(255,215,110,.4);
-
-box-shadow:0 -6px 18px rgba(0,0,0,.2);
-
-z-index:500;
-
+/* 側邊底列：規則 / 返回大廳（小字按鈕，底部列移除後移至此） */
+.sideFoot{
+    display:flex;
+    justify-content:center;
+    gap:18px;
+    padding:2px 0 4px;
 }
-
-.bar-btn{
-
-font-size:14px;
-
-font-weight:700;
-
-color:#cdd9ea;
-
-padding:6px 14px;
-
-border-radius:10px;
-
-cursor:pointer;
-
-user-select:none;
-
--webkit-user-select:none;
-
-transition:.2s;
-
+.sideFootBtn{
+    font-size:13px;
+    font-weight:700;
+    color:#8a7a5a;
+    padding:4px 8px;
+    border-radius:8px;
+    cursor:pointer;
+    user-select:none;
+    -webkit-user-select:none;
+    transition:.2s;
 }
-
-.bar-btn:hover{
-
-background:rgba(255,215,110,.22);
-
-color:#ffd76e;
-
+.sideFootBtn:hover{
+    background:rgba(255,215,110,.25);
+    color:#b98a1d;
 }
-
-.bar-btn:active{
-
-transform:scale(.94);
-
+.sideFootBtn:active{
+    transform:scale(.94);
 }
 
 /* ==================== God Overlay ==================== */
