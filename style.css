@@ -1485,7 +1485,8 @@ transform-style:preserve-3d;
 
     transition:
         left .9s linear,
-        top .9s linear;
+        top .9s linear,
+        scale .3s ease;
 
     z-index:100;
 
@@ -1510,13 +1511,13 @@ transform-style:preserve-3d;
 .piece-ring{
     position:absolute;
     left:50%;
-    bottom:-70px;
-    width:140px;
-    height:140px;
+    bottom:-37px;
+    width:124px;
+    height:74px;
     transform:translateX(-50%);
     border-radius:50%;
-    border:3px solid rgba(255,215,0,.95);
-    box-shadow:0 0 24px rgba(255,200,60,.9), 0 0 12px rgba(255,255,255,.8), inset 0 0 12px rgba(255,215,0,.35);
+    border:2.5px solid rgba(255,215,0,.95);
+    box-shadow:0 0 16px rgba(255,200,60,.8), 0 0 8px rgba(255,255,255,.7), inset 0 0 10px rgba(255,215,0,.3);
     pointer-events:none;
     z-index:0;
     display:none;
