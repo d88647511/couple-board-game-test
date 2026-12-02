@@ -151,7 +151,7 @@
   <!-- 3. 作答頁面 -->
   <section id="screen-answer" class="screen">
     <div class="who" id="answerWho">第一隊 · 老公</div>
-    <div class="countdown" id="countdown">10</div>
+    <div class="countdown" id="countdown">20</div>
     <h2 class="question" id="questionText"></h2>
     <textarea id="answerInput" placeholder="輸入你的答案…" maxlength="200"></textarea>
     <div class="submit-row">
@@ -163,7 +163,7 @@
   <!-- 4. 時間到 -->
   <section id="screen-timeup" class="screen">
     <div class="timeup">
-      <h2>時間到</h2>
+      <h2 id="timeupTitle">時間到</h2>
       <p>答案已鎖定<br>等主持人開獎</p>
     </div>
     <button class="primary-btn ghost" id="backBtn" type="button">回到待機</button>
@@ -204,6 +204,7 @@ var roleHint = document.getElementById('roleHint');
 var standbyWho = document.getElementById('standbyWho');
 var answerWho = document.getElementById('answerWho');
 var countdownEl = document.getElementById('countdown');
+var timeupTitle = document.getElementById('timeupTitle');
 var questionText = document.getElementById('questionText');
 var answerInput = document.getElementById('answerInput');
 var submitBtn = document.getElementById('submitBtn');
@@ -270,6 +271,20 @@ joinBtn.addEventListener('click', function () {
     currentQid = q.qid;
     startQuestion(q);
   });
+
+  // 夫妻都答完：提前結束倒數（大螢幕同時直接開獎）
+  onValue(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx), function (snap) {
+    var a = snap.val() || {};
+    if (!currentQid || !timerId) return;
+    var hus = a.husband && a.husband.qid === currentQid;
+    var wife = a.wife && a.wife.qid === currentQid;
+    if (hus && wife) {
+      stopCountdown();
+      lockAnswer();
+      timeupTitle.textContent = '都答完啦';
+      show('timeup');
+    }
+  });
 });
 
 function startCountdown(deadline) {
@@ -277,10 +292,11 @@ function startCountdown(deadline) {
   function tick() {
     var remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     countdownEl.textContent = remaining;
-    countdownEl.classList.toggle('low', remaining <= 3 && remaining > 0);
+    countdownEl.classList.toggle('low', remaining <= 10 && remaining > 0);
     if (remaining <= 0) {
       stopCountdown();
       lockAnswer();
+      timeupTitle.textContent = '時間到';
       show('timeup');
       return;
     }

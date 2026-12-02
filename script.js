@@ -1484,7 +1484,7 @@ const excellentBtn=document.getElementById("excellentBtn");
 // 題目按鈕在頂層綁定一次（第一次出題前主持人遙控也能生效；
 // showQuestion 內不再重複綁定，forceGod/forceTrial 流程內仍會暫時覆寫）
 closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); };
-// 把目前題目推到 Firebase，讓手機端同步作答（10 秒倒數以 deadline 為準）
+// 把目前題目推到 Firebase，讓手機端同步作答（20 秒倒數以 deadline 為準）
 function pushQuestionToFirebase(){
     if(!ROOM_CODE) return;
     const text=(overlayQuestion.textContent||"").trim();
@@ -1494,7 +1494,7 @@ function pushQuestionToFirebase(){
     set(ref(db,"rooms/"+ROOM_CODE+"/question"),{
         text:text,
         teamIdx:currentTeam,
-        deadline:qid+10000,
+        deadline:qid+20000,
         qid:qid
     }).catch((e)=>{ console.warn("題目推送失敗",e); });
 }
@@ -1978,13 +1978,11 @@ function startCountdown(){
     if(countdownTimer){ clearInterval(countdownTimer); countdownTimer=null; }
     resumeBgm = !bgm.paused;
 
-if (resumeBgm) {
-    bgm.pause();
-}
+// 前 10 秒：輕快背景音樂（bgm）。原本沒播就先播起來，後 10 秒再換心跳聲。
+if(bgm.paused){ bgm.play().catch(()=>{}); }
 heartSound.pause();
 heartSound.currentTime = 0;
-heartSound.play().catch(() => {});
-let time=10;
+let time=20;
 
 overlay.classList.add("show");
 
@@ -1997,6 +1995,13 @@ time--;
 if(time>0){
 
 countdownNumber.textContent=time;
+
+if(time===10){
+    // 進入最後 10 秒：停輕音樂，改心跳聲提升緊張感
+    bgm.pause();
+    heartSound.currentTime=0;
+    heartSound.play().catch(()=>{});
+}
 
 }else{
 
@@ -2021,6 +2026,32 @@ showReveal();
 
 },1000);
 
+}
+
+// 目前這隊的夫妻是否都已送出本題答案
+function bothAnswered(){
+    if(!currentQid) return false;
+    const teamAns=(answersCache&&answersCache[currentTeam])||{};
+    const hus=teamAns.husband&&teamAns.husband.qid===currentQid;
+    const wife=teamAns.wife&&teamAns.wife.qid===currentQid;
+    return !!(hus&&wife);
+}
+
+// 夫妻都答完：提前結束倒數、直接開獎
+function finishCountdownEarly(){
+    if(!countdownTimer) return;
+    clearInterval(countdownTimer);
+    countdownTimer=null;
+    heartSound.pause();
+    heartSound.currentTime=0;
+    bgm.pause();
+    endSound.currentTime=0;
+    endSound.play().catch(()=>{});
+    countdownNumber.textContent="都答完啦！";
+    setTimeout(()=>{
+        overlay.classList.remove("show");
+        showReveal();
+    },1000);
 }
 
 
@@ -3012,6 +3043,10 @@ closeWinner.onclick=()=>{
     // 作答同步：監聽手機送出的答案，快取起來供開獎畫面使用
     onValue(ref(db, "rooms/" + ROOM_CODE + "/answers"), (snap) => {
         answersCache = snap.val() || {};
+        // 夫妻都答完就提前結束倒數、直接開獎
+        if(countdownTimer && bothAnswered()){
+            finishCountdownEarly();
+        }
     });
 
     // 作答頁網址（同目錄 answer.html，帶房間碼）
