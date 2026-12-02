@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>💕 夫妻人生旅程 Wedding Edition</title>
 
-    <link rel="stylesheet" href="style.css?v=45">
+    <link rel="stylesheet" href="style.css?v=46">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;900&display=swap" rel="stylesheet">
@@ -253,6 +253,19 @@ value="第五隊">
 
 </button>
 
+<button type="button" id="countdownBtn">
+
+⏱ 開始作答
+
+</button>
+
+<button type="button" id="undoBtn">
+↩️ 上一步
+</button>
+<button type="button" id="winnerBtn">
+🏆 總分結算
+</button>
+
 
 </div>
 
@@ -272,7 +285,8 @@ value="第五隊">
 
 </div>
 
-<div class="card">
+<!-- 計分卡已隱藏（2026-12-02）：分數改看隊伍設定列的 teamScore；#scoreBoard 留在 DOM 是因為 script.js 仍會更新 score/scoreName/scoreRow，刪掉會報錯。開始作答/上一步/總分結算已移到骰子卡。 -->
+<div class="card" style="display:none">
 
 <h2>
 
@@ -364,19 +378,11 @@ value="第五隊">
 
 </div>
 
-<button type="button" id="countdownBtn">
+</div>
 
-⏱ 開始作答
-
-</button>
-
-<button type="button" id="undoBtn">
-↩️ 上一步
-</button>
-<button type="button" id="winnerBtn">
-🏆 總分結算
-</button>
-
+<div class="sideFoot">
+    <span class="sideFootBtn" id="rulesBtn">📋 規則</span>
+    <span class="sideFootBtn" id="homeBtn">🏠 返回大廳</span>
 </div>
 
 </aside>
@@ -551,14 +557,6 @@ value="第五隊">
 </div>
 </div>
 
-<div id="bottomBar">
-    <span class="bar-btn" id="sfxBtn">&#128266; 音效</span>
-    <span class="bar-btn" id="qBtn">&#10067; 題目</span>
-    <span class="bar-btn" id="scoreBtn">&#127942; 記分板</span>
-    <span class="bar-btn" id="rulesBtn">&#128203; 規則</span>
-    <span class="bar-btn" id="homeBtn">&#127968; 返回大廳</span>
-</div>
-
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 <script src="qrcode.min.js?v=1"></script>
 <script src="god-sound-data.js?v=1"></script>
@@ -594,6 +592,6 @@ value="第五隊">
 <script src="board-img-data.js?v=8"></script>
 <script src="pawn-data.js?v=4"></script>
 <script src="start-screen-data.js?v=1"></script>
-<script type="module" src="script.js?v=51"></script>
+<script type="module" src="script.js?v=52"></script>
 </body>
 </html>
