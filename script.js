@@ -1303,11 +1303,36 @@ el.classList.toggle("dancing",shouldDance);
 // -------------------------------
 
 const dice=document.getElementById("dice");
+const diceCube=document.getElementById("diceCube");
 
-// 真骰子點數（2026-12-02）：改 data-face 亮對應的點，存檔仍存 "1"–"6" 字串不變
-function setDiceFace(value){
+// 3D 骰子（2026-12-02）：立方體六面，對面點數和為 7（1-6、2-5、3-4）。
+// 顯示某面 = 把立方體轉到該面的 base 角度；擲骰時多轉 2–3 圈再落到該面。
+// data-face 仍是目前點數的紀錄（存檔用），與立方體角度同步。
+const FACE_ROT = {
+    1: [0, 0],
+    2: [0, -90],
+    3: [-90, 0],
+    4: [90, 0],
+    5: [0, 90],
+    6: [0, 180]
+};
+let cubeRX = 0, cubeRY = 0;
+function setDiceFace(value, tumble){
     const v=parseInt(value,10);
-    if(dice) dice.dataset.face = (v>=1 && v<=6) ? String(v) : "1";
+    const f=(v>=1 && v<=6) ? v : 1;
+    const base=FACE_ROT[f];
+    if(tumble){
+        // 往前多轉 2–3 圈，再補到該面的角度（只加不減，轉向不回頭）
+        cubeRX += 360*(2 + Math.floor(Math.random()*2));
+        cubeRY += 360*(2 + Math.floor(Math.random()*2));
+        cubeRX += ((base[0] - cubeRX) % 360 + 360) % 360;
+        cubeRY += ((base[1] - cubeRY) % 360 + 360) % 360;
+    } else {
+        cubeRX = base[0];
+        cubeRY = base[1];
+    }
+    if(diceCube) diceCube.style.transform = "rotateX(" + cubeRX + "deg) rotateY(" + cubeRY + "deg)";
+    if(dice) dice.dataset.face = String(f);
 }
 
 const rollBtn=document.getElementById("rollBtn");
@@ -1696,21 +1721,10 @@ dice.classList.add("rolling");
 
 const finalValue=pickDiceValue(teams[currentTeam]);
 
-let value=1;
-
-const timer=setInterval(()=>{
-
-value=Math.floor(Math.random()*6)+1;
-
-setDiceFace(value);
-
-},70);
+// 3D 翻滾：立方體多轉 2–3 圈落到該面（transition 0.7s），不用再每 70ms 換面
+setDiceFace(finalValue, true);
 
 setTimeout(()=>{
-
-clearInterval(timer);
-
-setDiceFace(finalValue);
 
 dice.classList.remove("rolling");
 

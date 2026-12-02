@@ -2010,6 +2010,7 @@ flex-shrink:0;
    骰子
 ========================= */
 
+/* 3D 骰子場景（2026-12-02）：#dice 是透視場景，#diceCube 是六面立方體 */
 #dice{
 
 width:80px;
@@ -2018,54 +2019,68 @@ height:80px;
 
 margin:8px auto 12px;
 
-display:grid;
-
-grid-template-columns:repeat(3,1fr);
-
-grid-template-rows:repeat(3,1fr);
-
-padding:12px;
-
-box-sizing:border-box;
-
-background:white;
-
-border-radius:16px;
-
-border:4px solid #ffd2e4;
-
-box-shadow:
-
-0 10px 18px rgba(0,0,0,.15);
+perspective:320px;
 
 }
 
-/* 真骰子點數（2026-12-02）：3x3 點位，data-face 決定亮哪些點 */
+#diceCube{
+position:relative;
+width:72px;
+height:72px;
+margin:4px;
+transform-style:preserve-3d;
+transition:transform .7s cubic-bezier(.2,.8,.3,1);
+}
+
+.face{
+position:absolute;
+inset:0;
+display:grid;
+grid-template-columns:repeat(3,1fr);
+grid-template-rows:repeat(3,1fr);
+padding:10px;
+box-sizing:border-box;
+background:#fff;
+border:3px solid #ffd2e4;
+border-radius:12px;
+box-shadow:inset 0 0 8px rgba(0,0,0,.06);
+backface-visibility:hidden;
+}
+/* 六面位置（對面點數和為 7：1-6、2-5、3-4） */
+.face-1{transform:rotateY(0deg) translateZ(36px);}
+.face-2{transform:rotateY(90deg) translateZ(36px);}
+.face-3{transform:rotateX(90deg) translateZ(36px);}
+.face-4{transform:rotateX(-90deg) translateZ(36px);}
+.face-5{transform:rotateY(-90deg) translateZ(36px);}
+.face-6{transform:rotateY(180deg) translateZ(36px);}
+
 .pip{
-width:14px;
-height:14px;
+width:12px;
+height:12px;
 border-radius:50%;
 background:#2b2b2b;
 place-self:center;
-visibility:hidden;
 }
-#dice[data-face="1"] .pip:nth-child(5){visibility:visible;}
-#dice[data-face="2"] .pip:nth-child(1),#dice[data-face="2"] .pip:nth-child(9){visibility:visible;}
-#dice[data-face="3"] .pip:nth-child(1),#dice[data-face="3"] .pip:nth-child(5),#dice[data-face="3"] .pip:nth-child(9){visibility:visible;}
-#dice[data-face="4"] .pip:nth-child(1),#dice[data-face="4"] .pip:nth-child(3),#dice[data-face="4"] .pip:nth-child(7),#dice[data-face="4"] .pip:nth-child(9){visibility:visible;}
-#dice[data-face="5"] .pip:nth-child(1),#dice[data-face="5"] .pip:nth-child(3),#dice[data-face="5"] .pip:nth-child(5),#dice[data-face="5"] .pip:nth-child(7),#dice[data-face="5"] .pip:nth-child(9){visibility:visible;}
-#dice[data-face="6"] .pip:nth-child(1),#dice[data-face="6"] .pip:nth-child(3),#dice[data-face="6"] .pip:nth-child(4),#dice[data-face="6"] .pip:nth-child(6),#dice[data-face="6"] .pip:nth-child(7),#dice[data-face="6"] .pip:nth-child(9){visibility:visible;}
+.pip.tl{grid-column:1; grid-row:1;}
+.pip.tc{grid-column:2; grid-row:1;}
+.pip.tr{grid-column:3; grid-row:1;}
+.pip.ml{grid-column:1; grid-row:2;}
+.pip.c{grid-column:2; grid-row:2;}
+.pip.mr{grid-column:3; grid-row:2;}
+.pip.bl{grid-column:1; grid-row:3;}
+.pip.bc{grid-column:2; grid-row:3;}
+.pip.br{grid-column:3; grid-row:3;}
 
 @keyframes diceRoll{
 
-0%{transform:translateY(0) rotate(0deg) scale(1);}
-12%{transform:translateY(-26px) rotate(120deg) scale(1.12);}
-25%{transform:translateY(0) rotate(240deg) scale(1.14,.86);}
-37%{transform:translateY(-18px) rotate(360deg) scale(1.08);}
-50%{transform:translateY(0) rotate(480deg) scale(1.12,.88);}
-62%{transform:translateY(-10px) rotate(580deg) scale(1.05);}
-75%{transform:translateY(0) rotate(660deg) scale(1.08,.92);}
-100%{transform:translateY(0) rotate(720deg) scale(1);}
+0%{transform:translateY(0) scale(1);}
+12%{transform:translateY(-26px) scale(1.12);}
+25%{transform:translateY(0) scale(1.14,.86);}
+37%{transform:translateY(-18px) scale(1.08);}
+50%{transform:translateY(0) scale(1.12,.88);}
+62%{transform:translateY(-10px) scale(1.05);}
+75%{transform:translateY(0) scale(1.08,.92);}
+100%{transform:translateY(0) scale(1);}
 }
 
 #dice.rolling{
