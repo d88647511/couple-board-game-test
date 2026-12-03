@@ -1,0 +1,187 @@
+/* ==============================
+   夫妻人生旅程 — 響應式 (M3, Wave 2 C1)
+   載入順序在 style.css 之後，只做版面覆寫。
+   斷點：1024px（平板直向堆疊）、640px（手機緊湊）、380px（小手機微調）。
+   1700px 投影斷點仍在 style.css，不動。
+   以 Wave 1 B 組為基礎：button min-height:44px、倒數 min(220px,20vw)、
+   關閉鈕 pill 都已在 style.css，這裡不重複、不衝突。
+============================== */
+
+/* ---------- ≤1024px 直向：堆疊版面，棋盤置頂、側欄變底部面板 ---------- */
+@media (max-width:1024px) and (orientation:portrait){
+    main{
+        flex-direction:column;
+        height:calc(100vh - 64px);
+        height:calc(100dvh - 64px);
+    }
+    #boardSection{
+        flex:1 1 auto;
+        min-height:0;
+    }
+    #rightPanel{
+        width:auto;
+        flex-shrink:0;
+        max-height:42dvh;
+        overflow-y:auto;
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:10px;
+        padding:10px;
+        padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px));
+        border-left:none;
+        border-top:2px solid rgba(255,255,255,.5);
+    }
+    /* 題目卡全寬、底列全寬；sticky 在底部面板內無意義，改回 static */
+    #rightPanel>.card:has(#questionBox){ grid-column:1 / -1; }
+    /* grid 子項預設 min-width:auto 會被內容撐開（#qrOpenBtn 的 width:100% 在
+       intrinsic sizing 下會把欄位撐到 325px、整列溢出右緣），必須允許收縮 */
+    #rightPanel>.card, #rightPanel>.sideFoot{ min-width:0; }
+    /* QR 按鈕在窄欄內改為內容寬，否則會把「隊伍設定」擠掉 */
+    #qrOpenBtn{ width:auto; flex-shrink:0; }
+    #rightPanel>.sideFoot{
+        grid-column:1 / -1;
+        position:static;
+        margin-top:0;
+    }
+}
+
+/* ---------- ≤640px：頂欄壓縮、覆蓋層縮字＋可捲動 ---------- */
+@media (max-width:640px){
+    .topBar{
+        height:56px;
+        min-height:56px;
+        padding:4px 12px;
+        gap:8px;
+    }
+    .couple-avatar{ width:36px; height:36px; }
+    .titleArea h1{ font-size:18px; letter-spacing:1px; }
+    .subtitle{ display:none; }
+    #turnPanel{
+        min-width:0;
+        padding:6px 12px;
+    }
+    #turnPanel .label{ display:none; }
+    #currentTeam{ font-size:16px; }
+    main{
+        height:calc(100vh - 56px);
+        height:calc(100dvh - 56px);
+    }
+
+    /* 直向時底部面板再收一點，留更多空間給棋盤 */
+    #rightPanel{ max-height:40dvh; }
+
+    /* 骰子卡：擲骰全寬，其餘按鈕雙欄 */
+    #rightPanel>.card:has(#dice){
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:0 8px;
+    }
+    #rightPanel>.card:has(#dice) h2,
+    #rightPanel>.card:has(#dice) #dice,
+    #rightPanel>.card:has(#dice) #rollBtn{ grid-column:1 / -1; }
+    #dice{ margin:0 auto; }
+
+    /* 隊名輸入框 16px：防 iOS 聚焦自動放大 */
+    .teamInput input{ font-size:16px; }
+
+    /* 題目卡：縮字＋可捲動 */
+    #questionCard{
+        width:min(820px,94vw);
+        padding:24px 18px;
+        max-height:88dvh;
+    }
+    #questionCard h2{ font-size:24px; }
+    #overlayQuestion{
+        font-size:24px;
+        margin:24px 0;
+        min-height:80px;
+    }
+    .questionButtonArea{ flex-wrap:wrap; }
+    .questionButtonArea button{ font-size:15px; }
+
+    /* 開獎：改直向堆疊，答案看得清 */
+    #revealOverlay{ padding:24px 16px; overflow-y:auto; }
+    #revealTitle{ font-size:26px; margin-bottom:16px; }
+    .reveal-boards{
+        flex-direction:column;
+        gap:14px;
+        overflow-y:auto;
+    }
+    .reveal-board{ padding:16px 18px; }
+    .reveal-who{ font-size:22px; margin-bottom:10px; }
+    .reveal-answer{ font-size:24px; }
+    #revealScoreBtn{
+        width:120px;
+        height:120px;
+        font-size:24px;
+        margin-top:16px;
+        flex-shrink:0;
+    }
+    #revealSkipBtn{
+        min-width:0;
+        width:100%;
+        font-size:16px;
+        flex-shrink:0;
+    }
+
+    /* 贏家畫面不溢出（隊名置中、縮字讓並列冠軍名單盡量一行顯示） */
+    #winnerOverlay{ padding:0 12px; text-align:center; }
+    #winnerTitle{ font-size:36px; margin-bottom:24px; text-align:center; }
+    #winnerName{ font-size:34px; text-align:center; }
+    #winnerScore{ font-size:28px; }
+
+    /* QR 卡與玩法說明卡 */
+    #qrCard{ width:min(420px,92vw); padding:22px 18px 20px; }
+    #qrCard .qrBigBox{ transform:scale(.85); }
+    .howToCard{
+        width:min(560px,94vw);
+        padding:20px 18px;
+        max-height:86dvh;
+    }
+    .howToCard h2{ font-size:22px; }
+    .howToCard ul{ line-height:1.7; }
+
+    /* 開場提示別擋住底部面板 */
+    #introHint{ font-size:14px; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- ≤640px 橫向：維持左右，側欄 200px ---------- */
+@media (max-width:640px) and (orientation:landscape){
+    main{
+        flex-direction:row;
+        height:calc(100vh - 56px);
+        height:calc(100dvh - 56px);
+    }
+    #boardSection{ flex:1 1 auto; min-height:0; }
+    #rightPanel{
+        width:200px;
+        flex-shrink:0;
+        max-height:none;
+        display:flex;
+        flex-direction:column;
+        overflow-y:auto;
+        border-left:2px solid rgba(255,255,255,.5);
+        border-top:none;
+    }
+    #rightPanel>.card:has(#dice){ display:block; }
+    #rightPanel>.sideFoot{ position:sticky; }
+    /* 橫向高度有限，開獎兩欄並排但縮字 */
+    .reveal-boards{ flex-direction:row; gap:16px; }
+    #revealTitle{ font-size:22px; }
+    .reveal-answer{ font-size:20px; }
+    #revealScoreBtn{ width:96px; height:96px; font-size:20px; }
+}
+
+/* ---------- ≤380px 小手機微調 ---------- */
+@media (max-width:380px){
+    .titleArea h1{ font-size:16px; }
+    #turnPanel{ padding:4px 8px; }
+    #currentTeam{ font-size:15px; }
+    .card{ padding:12px; }
+    .card h2{ font-size:16px; }
+    #overlayQuestion{ font-size:20px; }
+    .reveal-answer{ font-size:20px; }
+    #winnerName{ font-size:38px; }
+    #winnerTitle{ font-size:30px; }
+    #questionBox{ font-size:15px; }
+}

@@ -2,16 +2,19 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>💕 夫妻人生旅程 Wedding Edition</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>💕 夫妻人生旅程</title>
 
-    <link rel="stylesheet" href="style.css?v=46">
+    <link rel="stylesheet" href="style.css?v=51">
+    <link rel="stylesheet" href="responsive.css?v=1">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;900&display=swap" rel="stylesheet">
 </head>
 
 <body>
+    <!-- D1/D7：連線狀態橫幅（平時 hidden；載入失敗或斷線時由 JS 顯示） -->
+    <div id="connBanner" class="conn-banner" hidden role="alert"></div>
     <div class="drift-cloud c1" aria-hidden="true"></div>
     <div class="drift-cloud c2" aria-hidden="true"></div>
     <div class="drift-cloud c3" aria-hidden="true"></div>
@@ -27,7 +30,7 @@
         <h1>💕 夫妻人生旅程 💕</h1>
 
         <div class="subtitle">
-            Wedding Board Game
+            Couple Board Game
         </div>
 
     </div>
@@ -158,7 +161,7 @@
 
 <div class="teamCountRow">
 <button type="button" id="teamCountMinus" class="teamCountBtn">−</button>
-<span class="teamCountLabel">隊伍 <strong id="teamCountNum">5</strong></span>
+<span class="teamCountLabel">隊伍 <strong id="teamCountNum">2</strong></span>
 <button type="button" id="teamCountPlus" class="teamCountBtn">＋</button>
 </div>
 
@@ -283,6 +286,8 @@ value="第五隊">
 
 </div>
 
+<button type="button" id="showQuestionBtn">📖 顯示題目</button>
+
 </div>
 
 <!-- 計分卡已隱藏（2026-12-02）：分數改看隊伍設定列的 teamScore；#scoreBoard 留在 DOM 是因為 script.js 仍會更新 score/scoreName/scoreRow，刪掉會報錯。開始作答/上一步/總分結算已移到骰子卡。 -->
@@ -397,6 +402,10 @@ value="第五隊">
 
 </div>
 
+<div class="countdownProgress"><div id="countdownProgressFill"></div></div>
+
+<button type="button" id="cancelCountdownBtn">✕ 取消倒數</button>
+
 </div>
 <!-- =========================
      題目全螢幕
@@ -445,6 +454,9 @@ value="第五隊">
     </div>
 
 </div>
+<!-- 開場提示（C8）：開場全景期間顯示，點一下跳過 -->
+<div id="introHint">即將開始…（點一下跳過）</div>
+
 <audio id="bgm" src="bgm.mp3" loop preload="auto"></audio>
 
 <div id="winnerOverlay">
@@ -476,6 +488,7 @@ value="第五隊">
         </div>
     </div>
     <button type="button" id="revealScoreBtn">💕 計分</button>
+    <button type="button" id="revealSkipBtn">⏭ 跳過計分／直接下一隊</button>
 </div>
 
 <div id="godOverlay">
@@ -578,20 +591,36 @@ value="第五隊">
         <h2>💕 玩法說明</h2>
         <p>夫妻一起走完 31 格，抵達 <b>LOVE 終點</b>，分數最高的隊伍獲勝（同分並列冠軍）。</p>
         <ul>
-            <li>🎲 <b>擲骰走棋</b>：輪流擲骰子，走到哪格就回答那格的問題。</li>
+            <li>1️⃣ <b>組隊</b>：夫妻各拿一支手機掃碼，選同一隊、不同身分（＋／－ 也可加隊）。</li>
+            <li>2️⃣ <b>擲骰</b>：輪流擲骰子，走到哪格就回答那格的問題。</li>
+            <li>3️⃣ <b>開始作答</b>：題目出現後，按「開始作答」把題目推到手機上。</li>
+            <li>4️⃣ <b>手機作答</b>：夫妻在手機上 20 秒內作答，兩人都答完會提前開獎。</li>
+            <li>5️⃣ <b>開獎</b>：同時亮出老公、老婆的答案。</li>
+            <li>6️⃣ <b>計分 → 下一隊</b>：主持人依回答給 +1 或 +2 分，再按「下一隊」。</li>
             <li>✝️ <b>遇見神（金色格）</b>：回答一道開放問題，分享彼此的心意。</li>
             <li>🌑 <b>婚姻試煉（黑色格）</b>：兩人合作完成一個小挑戰。</li>
-            <li>📱 <b>掃碼作答</b>：用手機掃右上角 QR 碼加入隊伍，題目出現後 10 秒內在手機上作答。</li>
-            <li>🏆 <b>計分</b>：主持人依回答給 +1 或 +2 分。</li>
             <li>🔄 <b>重複事件格</b>：已經觸發過的事件格再踩到，多走一格。</li>
         </ul>
         <button type="button" id="howToCloseBtn" class="startBtn primary">知道了</button>
     </div>
 </div>
 
-<script src="board-img-data.js?v=8"></script>
+<script src="board-img-data.js?v=9"></script>
 <script src="pawn-data.js?v=4"></script>
-<script src="start-screen-data.js?v=1"></script>
-<script type="module" src="script.js?v=52"></script>
+<script src="start-screen-data.js?v=2"></script>
+<script>
+// D1 保底看門狗：主程式模組（含本地 vendor Firebase SDK）若 6 秒內未設定 window.__cbgtReady，
+// 表示模組載入失敗，顯示紅色橫幅而非靜默停在開始畫面；script.js 載入後會自行清掉誤報。
+(function () {
+    var MSG = "⚠️ 無法連線到作答伺服器，請檢查網路；可改口頭作答繼續遊戲";
+    function show() { var b = document.getElementById("connBanner"); if (b) { b.textContent = MSG; b.hidden = false; } }
+    window.addEventListener("error", function (e) {
+        var f = (e.filename || "") + " " + (e.message || "");
+        if (/vendor|script\.js|firebase/i.test(f)) show();
+    }, true);
+    setTimeout(function () { if (!window.__cbgtReady) show(); }, 6000);
+})();
+</script>
+<script type="module" src="script.js?v=56"></script>
 </body>
 </html>
