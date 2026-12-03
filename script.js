@@ -1,5 +1,5 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
-import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+import { initializeApp } from "./vendor/firebase-app.js";
+import { getDatabase, ref, set, onValue, remove } from "./vendor/firebase-database.js"; // D14: remove 用於新遊戲／返回大廳清 Firebase 舊房間
 const firebaseConfig = {
   apiKey: "AIzaSyBg-YvvfUNvJNDYlzyd2bA0MuWXotvz5sg",
   authDomain: "couple-board-game.firebaseapp.com",
@@ -34,6 +34,28 @@ function playConfetti() {
 
 }
 console.log("✅ Firebase Ready");
+window.__cbgtReady = true; // D1：主程式模組（含本地 vendor Firebase SDK）已載入，index.html 看門狗據此判斷
+
+// D7：連線狀態橫幅（與 D1 共用同一個 #connBanner 元素／樣式）
+const connBanner = document.getElementById("connBanner");
+function showConnBanner(msg) { if (!connBanner) return; connBanner.textContent = msg; connBanner.hidden = false; }
+function hideConnBanner() { if (!connBanner) return; connBanner.hidden = true; }
+hideConnBanner(); // 清掉看門狗可能已顯示的誤報；.info/connected 監聽隨即會依實際連線狀態再決定
+onValue(ref(db, ".info/connected"), (snap) => {
+    if (snap.val() === true) { hideConnBanner(); }
+    else { showConnBanner("🔴 連線中斷：題目與遙控可能無法同步，請檢查網路；可先改口頭作答繼續遊戲"); }
+}, (err) => { console.warn("連線狀態監聽失敗", err); showConnBanner("🔴 連線中斷：題目與遙控可能無法同步，請檢查網路；可先改口頭作答繼續遊戲"); });
+window.addEventListener("offline", () => { showConnBanner("🔴 連線中斷：題目與遙控可能無法同步，請檢查網路；可先改口頭作答繼續遊戲"); });
+window.addEventListener("online", () => { hideConnBanner(); });
+
+// D2：Firebase 伺服器時間校正（.info/serverTimeOffset，毫秒；賓客手機時鐘不準也不影響 deadline）
+// offset 未讀到前 serverTimeOffset 為 0，先用本地時間當備援，不擋流程。
+let serverTimeOffset = 0;
+onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
+    const v = snap.val();
+    if (typeof v === "number") serverTimeOffset = v;
+}, (err) => { console.warn("讀取伺服器時間差失敗，改用本地時間", err); });
+function serverNow() { return Date.now() + serverTimeOffset; }
 // 監聽手機是否要求擲骰
 let lastRollTimestamp = 0;
 let isFirstRollLoad = true;
@@ -61,211 +83,94 @@ onValue(ref(db, "remote/roll"), (snapshot) => {
 // 每個 host 路徑第一次收到現值時忽略，之後的 true 才觸發。
 const hostFirstLoad = new Set();
 
-onValue(ref(db, "host/start"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/start")) {
-        hostFirstLoad.add("host/start");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        document.getElementById("startAnswerBtn").click();
-
-    }
-
-});
-onValue(ref(db, "host/score1"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/score1")) {
-        hostFirstLoad.add("host/score1");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        document.getElementById("correctBtn").click();
-
-    }
-
-});
-onValue(ref(db, "host/score2"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/score2")) {
-        hostFirstLoad.add("host/score2");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        document.getElementById("excellentBtn").click();
-
-    }
-
-});
-onValue(ref(db, "host/close"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/close")) {
-        hostFirstLoad.add("host/close");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        document.getElementById("closeQuestionBtn").click();
-
-    }
-
-});
-onValue(ref(db, "host/next"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/next")) {
-        hostFirstLoad.add("host/next");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        document.getElementById("nextBtn").click();
-
-    }
-
-});
-onValue(ref(db, "host/undo"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/undo")) {
-        hostFirstLoad.add("host/undo");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        document.getElementById("undoBtn").click();
-
-    }
-
-});
-onValue(ref(db, "host/winner"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/winner")) {
-        hostFirstLoad.add("host/winner");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        document.getElementById("winnerBtn").click();
-
-    }
-
-});
-onValue(ref(db, "host/cheer"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/cheer")) {
-        hostFirstLoad.add("host/cheer");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        applauseSound.currentTime = 0;
-        applauseSound.play();
-
-        playConfetti();
-
-    }
-
-});
-onValue(ref(db, "host/bgm"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/bgm")) {
-        hostFirstLoad.add("host/bgm");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        document.getElementById("musicBtn").click();
-
-    }
-
-});
-onValue(ref(db, "host/roll"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/roll")) {
-        hostFirstLoad.add("host/roll");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        document.getElementById("rollBtn").click();
-
-    }
-
-});
-onValue(ref(db, "host/rules"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/rules")) {
-        hostFirstLoad.add("host/rules");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        document.getElementById("rulesBtn").click();
-
-    }
-
-});
-onValue(ref(db, "host/showq"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/showq")) {
-        hostFirstLoad.add("host/showq");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        // 原 qBtn 邏輯：把目前題目顯示在全螢幕題目層（qBtn 已隨底部列移除）
-        if(!questionOverlay.classList.contains("show")){
-            overlayQuestion.textContent=questionBox.textContent;
-            questionOverlay.classList.add("show");
+// D3：host/* 改時間戳防重放（學 remote/roll 的做法）：host.html 每次寫 Date.now()，
+// 這裡只處理比已記錄更大的時間戳；斷線重連時舊值不再觸發。hostFirstLoad 首次載入防護保留。
+const hostLastTs = {};
+function onHostCommand(path, action) {
+    onValue(ref(db, path), (snapshot) => {
+        if (!hostFirstLoad.has(path)) {
+            hostFirstLoad.add(path);
+            const v = snapshot.val();
+            if (typeof v === "number") hostLastTs[path] = v;
+            return;
         }
+        const v = snapshot.val();
+        if (typeof v === "number" && v > (hostLastTs[path] || 0)) {
+            hostLastTs[path] = v;
+            action();
+        }
+    });
+}
 
+onHostCommand("host/start", () => {
+    document.getElementById("startAnswerBtn").click();
+
+});
+onHostCommand("host/score1", () => {
+    document.getElementById("correctBtn").click();
+
+});
+onHostCommand("host/score2", () => {
+    document.getElementById("excellentBtn").click();
+
+});
+onHostCommand("host/close", () => {
+    document.getElementById("closeQuestionBtn").click();
+
+});
+onHostCommand("host/next", () => {
+    document.getElementById("nextBtn").click();
+
+});
+onHostCommand("host/undo", () => {
+    document.getElementById("undoBtn").click();
+
+});
+onHostCommand("host/winner", () => {
+    document.getElementById("winnerBtn").click();
+
+});
+onHostCommand("host/cheer", () => {
+    applauseSound.currentTime = 0;
+    applauseSound.play();
+
+    playConfetti();
+
+});
+onHostCommand("host/bgm", () => {
+    document.getElementById("musicBtn").click();
+
+});
+onHostCommand("host/roll", () => {
+    document.getElementById("rollBtn").click();
+
+});
+onHostCommand("host/rules", () => {
+    document.getElementById("rulesBtn").click();
+
+});
+onHostCommand("host/showq", () => {
+    // 原 qBtn 邏輯：把目前題目顯示在全螢幕題目層（qBtn 已隨底部列移除）
+    // C6：同時設 pendingQuestion，否則之後按「開始作答」會被守衛擋下；
+    // 並切回作答階段按鈕（開始作答＋關閉），避免停在上次的計分按鈕
+    if(!questionOverlay.classList.contains("show")){
+        overlayQuestion.textContent=questionBox.textContent;
+        pendingQuestion=questionBox.textContent;
+        setQuestionButtonsForAnswer();
+        questionOverlay.classList.add("show");
     }
 
 });
-onValue(ref(db, "host/trialFail"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/trialFail")) {
-        hostFirstLoad.add("host/trialFail");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        showRepairVerse();
-
-    }
+onHostCommand("host/trialFail", () => {
+    showRepairVerse();
 
 });
-onValue(ref(db, "host/repair"), (snapshot) => {
-
-    if (!hostFirstLoad.has("host/repair")) {
-        hostFirstLoad.add("host/repair");
-        return;
-    }
-
-    if (snapshot.val() === true) {
-
-        hideRepairVerse();
-
-    }
+onHostCommand("host/repair", () => {
+    hideRepairVerse();
 
 });
 // ===============================
-// 夫妻人生旅程 Wedding Edition
+// 夫妻人生旅程
 // script.js (Part 1)
 // ===============================
 
@@ -516,7 +421,8 @@ function showBlessingLead(){
         const el=document.getElementById("blessingLeadOverlay");
         el.classList.add("show");
         if(musicPlaying){ bgm.pause(); }
-        setTimeout(()=>{ el.classList.remove("show"); resolve(); },4500);
+        // D12a：前導結束恢復 BGM（只在 musicPlaying 時；之前只暫停不恢復，音樂就此靜默）
+        setTimeout(()=>{ el.classList.remove("show"); if(musicPlaying){ bgm.play().catch(()=>{}); } resolve(); },4500);
     });
 }
 
@@ -575,7 +481,12 @@ journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[
 
 let currentTeam = 0;
 
-let activeTeamCount = 0;
+let activeTeamCount = 2;
+
+// D6：每隊啟用狀態（布林陣列，取代「前 N 隊連續啟用」的計數語意）。
+// QR 加入只啟用該隊，不連帶啟用中間沒人的隊；手動 ＋／－ 仍用計數語意（設前 N 隊啟用）。
+// activeTeamCount 保留為「已啟用隊數」（teamActive 為 true 的個數），供舊存檔相容與隊數顯示。
+let teamActive = [true, true, false, false, false];
 
 let gameOver=false;
 
@@ -583,6 +494,12 @@ let ROOM_CODE = "";
 
 // 目前題目的 qid（作答同步用）與收到的答案快取
 let currentQid = 0;
+// D13：目前題目的 deadline（serverNow 毫秒；pushQuestionToFirebase 設定，開獎／計分／Undo 時清零），
+// 存檔時一起存，重整後可判斷題目是否還在 20 秒內、恢復倒數
+let currentDeadline = 0;
+// A2：目前待回答的題目文字（showQuestion 設定，計分／Undo 時清除）；
+// 沒有待答題目時「開始作答」不推題目、不跑倒數
+let pendingQuestion = null;
 let answersCache = {};
 
 const board = document.getElementById("board");
@@ -605,7 +522,7 @@ const SPACE_NAMES=[
 ];
 
 // -------------------------------
-// 2.5D Wedding Icon System（純 SVG，無 Emoji）
+// 2.5D Icon System（純 SVG，無 Emoji）
 // 共用漸層定義一次，全部 icon 以 url(#id) 引用
 // -------------------------------
 
@@ -621,32 +538,33 @@ const ICON_DEFS=`<svg id="iconDefs" width="0" height="0" style="position:absolut
 <linearGradient id="wgCloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f5fa"/><stop offset="1" stop-color="#b3c0d4"/></linearGradient>
 <linearGradient id="wgGod" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8e8"/><stop offset="1" stop-color="#f5d78e"/></linearGradient>
 <linearGradient id="wgStorm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b7280"/><stop offset="1" stop-color="#2d3748"/></linearGradient>
+<radialGradient id="wgRoseR" cx="50%" cy="42%" r="65%"><stop offset="0" stop-color="#ffe3ee"/><stop offset="1" stop-color="#ff70a6"/></radialGradient>
+<radialGradient id="wgCoralR" cx="50%" cy="42%" r="65%"><stop offset="0" stop-color="#ffe9dc"/><stop offset="1" stop-color="#ff9878"/></radialGradient>
+<radialGradient id="wgGoldR" cx="50%" cy="42%" r="65%"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#ffc44d"/></radialGradient>
+<radialGradient id="washRose" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffdcec" stop-opacity=".55"/><stop offset="1" stop-color="#ffdcec" stop-opacity="0"/></radialGradient>
+<radialGradient id="washCoral" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe3d4" stop-opacity=".55"/><stop offset="1" stop-color="#ffe3d4" stop-opacity="0"/></radialGradient>
+<radialGradient id="washGold" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff4c9" stop-opacity=".55"/><stop offset="1" stop-color="#fff4c9" stop-opacity="0"/></radialGradient>
 </defs></svg>`;
+
+// -------------------------------
+// 分類圖示（水彩風）：19 格一般題按主題共用一套，分類一眼看得出
+// memory 回憶＝單心＋淡暈、love 愛＝雙心、gift 禮物＝禮物盒、fun 趣味＝星星
+// 遇見神／婚姻試煉維持原有專屬圖示
+// -------------------------------
+const ICON_MEMORY=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washRose)"/><path d="${ICON_HEART}" fill="url(#wgRoseR)" stroke="rgba(216,78,134,.22)" stroke-width="1"/><path d="M15 14 C17.5 11.5 21 10.8 23.5 12.2" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".8"/></svg>`;
+const ICON_LOVE=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washRose)"/><g transform="translate(1 3) scale(.6)"><path d="${ICON_HEART}" fill="#ff9878" opacity=".9"/></g><g transform="translate(15 12) scale(.6)"><path d="${ICON_HEART}" fill="url(#wgRoseR)"/></g></svg>`;
+const ICON_GIFT=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washGold)"/><rect x="12" y="22" width="24" height="18" rx="3" fill="url(#wgGoldR)" stroke="rgba(180,130,40,.28)" stroke-width="1"/><rect x="10" y="17" width="28" height="7" rx="2.5" fill="#ffcf5e" stroke="rgba(180,130,40,.28)" stroke-width="1"/><rect x="21.5" y="17" width="5" height="23" fill="#f2568f" opacity=".9"/><ellipse cx="19" cy="14" rx="5" ry="3.5" fill="#f2568f" transform="rotate(-25 19 14)"/><ellipse cx="29" cy="14" rx="5" ry="3.5" fill="#f2568f" transform="rotate(25 29 14)"/><circle cx="24" cy="16" r="2.5" fill="#d84c8d"/></svg>`;
+const ICON_FUN=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washCoral)"/><path d="M24 10 L27.5 19.1 L37.3 19.7 L29.7 24 L32.2 35.3 L24 30 L15.8 35.3 L18.3 24 L10.7 19.7 L20.5 19.1 Z" fill="url(#wgCoralR)" stroke="rgba(220,110,60,.28)" stroke-width="1"/><circle cx="38" cy="12" r="1.8" fill="#ffb066"/><circle cx="10" cy="16" r="1.5" fill="#ffb066"/></svg>`;
 
 const SPACE_ICONS={
 
-1:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="13" ry="3" fill="rgba(120,60,90,.12)"/>
-<g transform="translate(4.5 12) scale(.55) rotate(-10)"><path d="${ICON_HEART}" fill="#ffb99d"/></g>
-<path d="${ICON_HEART}" fill="url(#wgRose)" stroke="rgba(216,78,134,.35)" stroke-width="1.5"/>
-<path d="M15 14 C17.5 11.5 21 10.8 23.5 12.2" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".8"/></svg>`,
+1:ICON_MEMORY,
 
-2:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.12)"/>
-<circle cx="24" cy="25" r="15" fill="#ffd0e4" stroke="rgba(216,78,134,.4)" stroke-width="2"/>
-<circle cx="24" cy="25" r="9.5" fill="#ff9cc2"/>
-<circle cx="24" cy="25" r="4.5" fill="#f2568f"/>
-<ellipse cx="18.5" cy="17.5" rx="4.2" ry="2.6" fill="#fff" opacity=".75" transform="rotate(-32 18.5 17.5)"/></svg>`,
+2:ICON_MEMORY,
 
-3:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(60,90,130,.12)"/>
-<path d="${ICON_HEART}" fill="url(#wgBlue)" stroke="rgba(63,146,201,.45)" stroke-width="1.5"/>
-<polyline points="24,10 20.5,17 26,22 21.5,29 25,36.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".92"/></svg>`,
+3:ICON_MEMORY,
 
-4:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="14" ry="3" fill="rgba(90,60,120,.12)"/>
-<rect x="19" y="8.5" width="10" height="9" rx="3.5" fill="none" stroke="#a678e0" stroke-width="3"/>
-<rect x="8" y="15" width="32" height="24" rx="5" fill="url(#wgLav)" stroke="rgba(143,92,214,.35)" stroke-width="1.5"/>
-<rect x="15" y="15" width="4" height="24" fill="rgba(143,92,214,.28)"/>
-<rect x="29" y="15" width="4" height="24" fill="rgba(143,92,214,.28)"/>
-<rect x="21.5" y="23.5" width="5" height="6" rx="1.5" fill="#ffd76e" stroke="rgba(224,163,46,.6)"/>
-<ellipse cx="16" cy="19.5" rx="5.5" ry="2.2" fill="#fff" opacity=".5"/></svg>`,
+4:ICON_MEMORY,
 
 5:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(180,140,60,.15)"/>
 <ellipse cx="24" cy="14" rx="6" ry="2.8" fill="#fff8e0" opacity=".6"/>
@@ -661,44 +579,15 @@ const SPACE_ICONS={
 <ellipse cx="24" cy="6" rx="5.5" ry="1.6" fill="none" stroke="#f0c95c" stroke-width="1.6" opacity=".95"/><path d="M9 10 l1 2.4 2.4 1 -2.4 1 -1 2.4 -1 -2.4 -2.4 -1 2.4 -1 Z" fill="#ffe9a8" opacity=".95"/><path d="M38 12 l0.8 1.9 1.9 0.8 -1.9 0.8 -0.8 1.9 -0.8 -1.9 -1.9 -0.8 1.9 -0.8 Z" fill="#fff3c4" opacity=".9"/>
 <ellipse cx="18.5" cy="18" rx="3" ry="1.6" fill="#fff" opacity=".5" transform="rotate(-25 18.5 18)"/></svg>`,
 
-6:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="11" ry="2.8" fill="rgba(120,80,50,.14)"/>
-<line x1="24" y1="5" x2="24" y2="25" stroke="#c98a3a" stroke-width="4" stroke-linecap="round"/>
-<rect x="19.5" y="24" width="9" height="4" rx="2" fill="#b97b2f"/>
-<path d="M15 28 L33 28 L29.5 42 Q24 44 18.5 42 Z" fill="url(#wgGold)" stroke="rgba(224,163,46,.5)"/>
-<line x1="19.5" y1="30" x2="20.3" y2="40" stroke="rgba(224,163,46,.55)" stroke-width="1.6"/>
-<line x1="24" y1="30" x2="24" y2="41" stroke="rgba(224,163,46,.55)" stroke-width="1.6"/>
-<line x1="28.5" y1="30" x2="27.7" y2="40" stroke="rgba(224,163,46,.55)" stroke-width="1.6"/>
-<ellipse cx="20" cy="30" rx="3" ry="1.4" fill="#fff" opacity=".55"/></svg>`,
+6:ICON_LOVE,
 
-7:`<svg viewBox="0 0 48 48"><circle cx="16.5" cy="23" r="7.5" fill="url(#wgCloud)"/><circle cx="25" cy="18.5" r="9.5" fill="url(#wgCloud)"/><circle cx="33.5" cy="23.5" r="7" fill="url(#wgCloud)"/><rect x="10" y="21" width="28" height="9.5" rx="7" fill="url(#wgCloud)"/>
-<ellipse cx="21" cy="17" rx="5" ry="2.4" fill="#fff" opacity=".7"/>
-<polygon points="26,27 19.5,37 24,37 21.5,44.5 31,33 26.5,33 30,27" fill="url(#wgGold)" stroke="rgba(224,163,46,.5)" stroke-width="1"/></svg>`,
+7:ICON_GIFT,
 
-8:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="13" ry="3" fill="rgba(120,60,90,.12)"/>
-<rect x="5" y="13.5" width="8.5" height="21" rx="4" fill="url(#wgRose)" stroke="rgba(216,78,134,.35)"/>
-<rect x="34.5" y="13.5" width="8.5" height="21" rx="4" fill="url(#wgRose)" stroke="rgba(216,78,134,.35)"/>
-<rect x="13" y="21.8" width="22" height="4.4" rx="2.2" fill="#ffb1cd"/>
-<line x1="19" y1="22.5" x2="19" y2="25.5" stroke="#e77ba7" stroke-width="1.6"/>
-<line x1="24" y1="22.5" x2="24" y2="25.5" stroke="#e77ba7" stroke-width="1.6"/>
-<line x1="29" y1="22.5" x2="29" y2="25.5" stroke="#e77ba7" stroke-width="1.6"/>
-<rect x="6.8" y="16" width="2.6" height="8" rx="1.3" fill="#fff" opacity=".65"/>
-<rect x="36.3" y="16" width="2.6" height="8" rx="1.3" fill="#fff" opacity=".65"/></svg>`,
+8:ICON_LOVE,
 
-9:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="13" ry="3" fill="rgba(60,90,130,.13)"/>
-<path d="M11 33 h26 v5 a13 4.5 0 0 1 -26 0 Z" fill="#4d9fd6"/><ellipse cx="24" cy="33" rx="13" ry="4.5" fill="#6db5e7"/>
-<path d="M11 26 h26 v5 a13 4.5 0 0 1 -26 0 Z" fill="#57a8de"/><ellipse cx="24" cy="26" rx="13" ry="4.5" fill="#82c6ee"/>
-<ellipse cx="24" cy="19" rx="13" ry="4.5" fill="url(#wgBlue)" stroke="rgba(63,146,201,.45)"/>
-<path d="M15 17.5 a11 3.4 0 0 1 9-1.4" stroke="#fff" stroke-width="1.6" fill="none" opacity=".7" stroke-linecap="round"/></svg>`,
+9:ICON_FUN,
 
-10:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="14" ry="3" fill="rgba(90,60,120,.12)"/>
-<path d="M8.5 41 C8.5 30 27 30 27 41 Z" fill="#cdb2f5"/>
-<circle cx="17.5" cy="24" r="6.2" fill="url(#wgLav)" stroke="rgba(143,92,214,.35)"/>
-<path d="M24.5 41 C24.5 32.5 38 32.5 38 41 Z" fill="#dcc8fa"/>
-<circle cx="31.2" cy="28.5" r="4.7" fill="url(#wgLav)" stroke="rgba(143,92,214,.35)"/>
-<circle cx="15.5" cy="23.5" r=".95" fill="#6b4a9e"/><circle cx="19.8" cy="23.5" r=".95" fill="#6b4a9e"/>
-<path d="M16 26.3 Q17.6 27.6 19.2 26.3" stroke="#6b4a9e" stroke-width="1.2" fill="none" stroke-linecap="round"/>
-<circle cx="29.8" cy="28.2" r=".85" fill="#6b4a9e"/><circle cx="33" cy="28.2" r=".85" fill="#6b4a9e"/>
-<path d="M30.2 30.5 Q31.4 31.5 32.6 30.5" stroke="#6b4a9e" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>`,
+10:ICON_LOVE,
 
 11:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43.5" rx="13" ry="3" fill="rgba(50,55,65,.18)"/>
 <circle cx="17" cy="24" r="7.5" fill="#6b7280" stroke="rgba(75,85,99,.5)" stroke-width="1.5"/>
@@ -712,25 +601,11 @@ const SPACE_ICONS={
 <path d="M12 18 Q14 15 16 18" stroke="#9ca3af" stroke-width="1" fill="none" opacity=".4"/>
 <path d="M30 14 Q32 11 34 14" stroke="#9ca3af" stroke-width="1" fill="none" opacity=".4"/></svg>`,
 
-12:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43.5" rx="13" ry="3" fill="rgba(120,80,40,.14)"/>
-<rect x="20" y="8.5" width="8" height="6" rx="2" fill="#edb54a"/>
-<rect x="19" y="12.5" width="10" height="3" rx="1.5" fill="#c98a2e"/>
-<path d="M24 13 C16 17 11 24.5 11 31.5 C11 39 17 43 24 43 C31 43 37 39 37 31.5 C37 24.5 32 17 24 13 Z" fill="url(#wgGold)" stroke="rgba(224,163,46,.5)"/>
-<path d="M16.5 25.5 C20 23 28 23 31.5 25.5" stroke="rgba(224,163,46,.55)" stroke-width="1.5" stroke-dasharray="3 3" fill="none"/>
-<circle cx="36.5" cy="38.5" r="4" fill="#ffd76e" stroke="rgba(224,163,46,.6)"/>
-<circle cx="36.5" cy="38.5" r="2" fill="none" stroke="rgba(224,163,46,.6)"/>
-<ellipse cx="19" cy="20.5" rx="4" ry="2.2" fill="#fff" opacity=".6" transform="rotate(-28 19 20.5)"/></svg>`,
+12:ICON_LOVE,
 
-13:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="11" ry="2.8" fill="rgba(120,80,50,.13)"/>
-<path d="M17 30.5 L26 30.5 L15.5 40 Z" fill="url(#wgPeach)"/>
-<rect x="8" y="10.5" width="32" height="21.5" rx="9" fill="url(#wgPeach)" stroke="rgba(224,138,58,.35)"/>
-<g transform="translate(15.4 12.4) scale(.36)"><path d="${ICON_HEART}" fill="#fff" opacity=".95"/></g></svg>`,
+13:ICON_LOVE,
 
-14:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="11" ry="2.8" fill="rgba(60,90,130,.13)"/>
-<circle cx="24" cy="26.5" r="13.5" fill="url(#wgBlue)" stroke="rgba(63,146,201,.5)" stroke-width="2"/>
-<circle cx="24" cy="26.5" r="9.5" fill="none" stroke="#fff" stroke-width="1.6" opacity=".75"/>
-<text x="24" y="31" text-anchor="middle" font-family="'Comic Sans MS','PingFang TC',sans-serif" font-size="13" font-weight="800" fill="#fff" opacity=".95">$</text>
-<path d="M15.5 20 a10.5 10.5 0 0 1 6-4.5" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none" opacity=".8"/></svg>`,
+14:ICON_LOVE,
 
 15:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(180,140,60,.15)"/>
 <ellipse cx="24" cy="14" rx="6" ry="2.8" fill="#fff8e0" opacity=".6"/>
@@ -745,33 +620,11 @@ const SPACE_ICONS={
 <ellipse cx="24" cy="6" rx="5.5" ry="1.6" fill="none" stroke="#f0c95c" stroke-width="1.6" opacity=".95"/><path d="M9 10 l1 2.4 2.4 1 -2.4 1 -1 2.4 -1 -2.4 -2.4 -1 2.4 -1 Z" fill="#ffe9a8" opacity=".95"/><path d="M38 12 l0.8 1.9 1.9 0.8 -1.9 0.8 -0.8 1.9 -0.8 -1.9 -1.9 -0.8 1.9 -0.8 Z" fill="#fff3c4" opacity=".9"/>
 <ellipse cx="18.5" cy="18" rx="3" ry="1.6" fill="#fff" opacity=".5" transform="rotate(-25 18.5 18)"/></svg>`,
 
-16:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="42.5" rx="12" ry="3" fill="rgba(120,60,90,.12)"/>
-<ellipse cx="18.5" cy="10.5" rx="4.4" ry="3" fill="#ffa8c9" stroke="rgba(216,78,134,.35)" transform="rotate(-18 18.5 10.5)"/>
-<ellipse cx="29.5" cy="10.5" rx="4.4" ry="3" fill="#ffa8c9" stroke="rgba(216,78,134,.35)" transform="rotate(18 29.5 10.5)"/>
-<circle cx="24" cy="11.5" r="2.4" fill="#ffd0e4"/>
-<rect x="12" y="19" width="24" height="19" rx="4" fill="#ff9cc0" stroke="rgba(216,78,134,.3)"/>
-<rect x="10" y="13.5" width="28" height="7" rx="3" fill="#ff77aa"/>
-<rect x="21.75" y="13.5" width="4.5" height="24.5" fill="#fff" opacity=".92"/></svg>`,
+16:ICON_GIFT,
 
-17:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="44" rx="13" ry="3" fill="rgba(120,80,40,.13)"/>
-<g transform="rotate(-5 24 24)">
-<rect x="20" y="6.5" width="9" height="4.5" rx="1.5" fill="#ffe9ad" opacity=".95" transform="rotate(4 24.5 8.5)"/>
-<rect x="9.5" y="8.5" width="29" height="31" rx="2.5" fill="#fff" stroke="rgba(224,163,46,.45)" stroke-width="1.5"/>
-<rect x="12.5" y="11.5" width="23" height="18" fill="url(#wgGold)"/>
-<circle cx="30.5" cy="16.5" r="2.7" fill="#fff" opacity=".9"/>
-<path d="M12.5 29.5 L19 22.5 L24 27 L29 21.5 L35.5 29.5 Z" fill="rgba(224,163,46,.55)"/>
-<rect x="14" y="33.5" width="13" height="2" rx="1" fill="#eadbb8"/>
-</g></svg>`,
+17:ICON_MEMORY,
 
-18:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43.5" rx="10" ry="2.6" fill="rgba(120,80,50,.13)"/>
-<path d="M20.5 13.5 C20.5 8.5 27.5 8.5 27.5 13.5 Z" fill="#f0a066"/>
-<rect x="18.5" y="12.5" width="11" height="4.5" rx="2" fill="#e08a3a"/>
-<rect x="15.5" y="17" width="17" height="24" rx="6.5" fill="#fff" stroke="rgba(224,138,58,.45)" stroke-width="1.8"/>
-<rect x="17.3" y="26.5" width="13.4" height="12.7" rx="5" fill="url(#wgPeach)"/>
-<line x1="20.5" y1="29.5" x2="20.5" y2="31.5" stroke="#f3c49a" stroke-width="1.2"/>
-<line x1="24" y1="29.5" x2="24" y2="31.5" stroke="#f3c49a" stroke-width="1.2"/>
-<line x1="27.5" y1="29.5" x2="27.5" y2="31.5" stroke="#f3c49a" stroke-width="1.2"/>
-<line x1="18.5" y1="21" x2="18.5" y2="36" stroke="#fff" stroke-width="1.6" opacity=".7" stroke-linecap="round"/></svg>`,
+18:ICON_LOVE,
 
 19:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43.5" rx="13" ry="3" fill="rgba(50,55,65,.18)"/>
 <circle cx="17" cy="24" r="7.5" fill="#6b7280" stroke="rgba(75,85,99,.5)" stroke-width="1.5"/>
@@ -785,37 +638,11 @@ const SPACE_ICONS={
 <path d="M12 18 Q14 15 16 18" stroke="#9ca3af" stroke-width="1" fill="none" opacity=".4"/>
 <path d="M30 14 Q32 11 34 14" stroke="#9ca3af" stroke-width="1" fill="none" opacity=".4"/></svg>`,
 
-20:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="13" ry="3" fill="rgba(60,90,130,.12)"/>
-<rect x="14.5" y="7.5" width="3" height="7" rx="1.5" fill="#3f92c9"/>
-<rect x="30.5" y="7.5" width="3" height="7" rx="1.5" fill="#3f92c9"/>
-<path d="M9 14 a4 4 0 0 1 4-4 h22 a4 4 0 0 1 4 4 v5 H9 Z" fill="url(#wgBlue)"/>
-<rect x="9" y="19" width="30" height="19" rx="4" fill="#fff" stroke="rgba(63,146,201,.4)" stroke-width="1.6"/>
-<circle cx="15" cy="25.5" r="1.3" fill="#bcdcf2"/><circle cx="21" cy="25.5" r="1.3" fill="#bcdcf2"/><circle cx="27" cy="25.5" r="1.3" fill="#bcdcf2"/><circle cx="33" cy="25.5" r="1.3" fill="#bcdcf2"/>
-<circle cx="15" cy="31.5" r="1.3" fill="#bcdcf2"/><circle cx="21" cy="31.5" r="1.3" fill="#bcdcf2"/>
-<g transform="translate(24.3 24.1) scale(.3)"><path d="${ICON_HEART}" fill="#f2568f"/></g></svg>`,
+20:ICON_LOVE,
 
-21:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43.5" rx="13" ry="3" fill="rgba(90,60,120,.13)"/>
-<circle cx="24" cy="25" r="15" fill="url(#wgLav)" stroke="rgba(143,92,214,.45)" stroke-width="2"/>
-<circle cx="24" cy="25" r="10.5" fill="#fdfbff"/>
-<polygon points="24,16.5 27.5,25 20.5,25" fill="#f2568f"/>
-<polygon points="24,33.5 27.5,25 20.5,25" fill="#8f5cd6"/>
-<circle cx="24" cy="25" r="1.8" fill="#fff" stroke="rgba(143,92,214,.5)"/>
-<line x1="24" y1="11.5" x2="24" y2="14" stroke="#fff" stroke-width="1.6" opacity=".85"/>
-<line x1="24" y1="36" x2="24" y2="38.5" stroke="#fff" stroke-width="1.6" opacity=".85"/>
-<line x1="10.5" y1="25" x2="13" y2="25" stroke="#fff" stroke-width="1.6" opacity=".85"/>
-<line x1="35" y1="25" x2="37.5" y2="25" stroke="#fff" stroke-width="1.6" opacity=".85"/></svg>`,
+21:ICON_LOVE,
 
-22:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="44" rx="11" ry="2.8" fill="rgba(120,80,40,.14)"/>
-<path d="M24 11.6 C24.5 9.5 26 8.8 27.2 8.6" stroke="#b9835a" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-<circle cx="24" cy="15" r="3.4" fill="#f26d8a" stroke="rgba(200,60,100,.4)"/>
-<path d="M12.5 29 C10.5 21.5 17 17 24 19.5 C31 17 37.5 21.5 35.5 29 Z" fill="#fff4e2" stroke="#ecc79b" stroke-width="1.5"/>
-<rect x="17" y="21.5" width="2.6" height="1.3" rx=".6" fill="#f9a8c0" transform="rotate(-20 18 22)"/>
-<rect x="23" y="19.8" width="2.6" height="1.3" rx=".6" fill="#9fd0f0" transform="rotate(15 24 20.4)"/>
-<rect x="29" y="22" width="2.6" height="1.3" rx=".6" fill="#ffd76e" transform="rotate(-12 30 22.6)"/>
-<path d="M15 28.5 L33 28.5 L30.8 42 Q24 44 17.2 42 Z" fill="url(#wgGold)" stroke="rgba(224,163,46,.5)"/>
-<line x1="19.5" y1="29.5" x2="20.3" y2="41" stroke="rgba(224,163,46,.5)" stroke-width="1.4"/>
-<line x1="24" y1="29.5" x2="24" y2="42" stroke="rgba(224,163,46,.5)" stroke-width="1.4"/>
-<line x1="28.5" y1="29.5" x2="27.7" y2="41" stroke="rgba(224,163,46,.5)" stroke-width="1.4"/></svg>`,
+22:ICON_GIFT,
 
 23:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(180,140,60,.15)"/>
 <ellipse cx="24" cy="14" rx="6" ry="2.8" fill="#fff8e0" opacity=".6"/>
@@ -842,11 +669,7 @@ const SPACE_ICONS={
 <path d="M12 18 Q14 15 16 18" stroke="#9ca3af" stroke-width="1" fill="none" opacity=".4"/>
 <path d="M30 14 Q32 11 34 14" stroke="#9ca3af" stroke-width="1" fill="none" opacity=".4"/></svg>`,
 
-25:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="10" ry="2.6" fill="rgba(60,90,130,.12)"/>
-<path d="M24 7 C25.8 17 30 21.5 40 24 C30 26.5 25.8 31 24 41 C22.2 31 18 26.5 8 24 C18 21.5 22.2 17 24 7 Z" fill="url(#wgBlue)" stroke="rgba(63,146,201,.4)" stroke-width="1.5"/>
-<path d="M37 5.5 l1.1 2.6 2.6 1.1 -2.6 1.1 -1.1 2.6 -1.1 -2.6 -2.6 -1.1 2.6 -1.1 Z" fill="#9fd4f4"/>
-<circle cx="11.5" cy="12" r="1.5" fill="#bfe4f8"/>
-<ellipse cx="19.5" cy="17.5" rx="2.4" ry="1.4" fill="#fff" opacity=".7" transform="rotate(-38 19.5 17.5)"/></svg>`,
+25:ICON_MEMORY,
 
 26:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43.5" rx="13" ry="3" fill="rgba(50,55,65,.18)"/>
 <circle cx="17" cy="24" r="7.5" fill="#6b7280" stroke="rgba(75,85,99,.5)" stroke-width="1.5"/>
@@ -1095,12 +918,15 @@ function setActiveTeamCount(n) {
 
     if (newCount === activeTeamCount) return;
 
+    // D6：手動 ＋／－ 用計數語意——設前 newCount 隊啟用、其餘關閉，與布林陣列同步
+    teamActive = [false, false, false, false, false];
+    for (let i = 0; i < newCount; i++) teamActive[i] = true;
     activeTeamCount = newCount;
 
-    // currentTeam 超過範圍時拉回最後有效隊伍
-    if (currentTeam >= activeTeamCount) {
+    // 目前隊伍被關掉時拉回最後一隊啟用的隊伍
+    if (!teamActive[currentTeam]) {
 
-        currentTeam = activeTeamCount - 1;
+        currentTeam = newCount - 1;
 
         updateTurn();
 
@@ -1117,13 +943,11 @@ function setActiveTeamCount(n) {
 // 掃碼加入：某隊有人加入就啟用該隊（玩偶出現在 START 等待區）
 // 隊伍一旦啟用就保留，斷線也不會消失，可重新登入
 function activateTeamFromQR(teamIdx){
+    // D6：QR 加入只啟用該隊（不連帶啟用中間沒人的隊，例如只加第 5 隊時第 3、4 隊保持未啟用）
     if(teamIdx<0||teamIdx>4) return;
-    if(teamIdx<activeTeamCount) return;
-    activeTeamCount=teamIdx+1;
-    if(currentTeam>=activeTeamCount){
-        currentTeam=activeTeamCount-1;
-        updateTurn();
-    }
+    if(teamActive[teamIdx]) return;
+    teamActive[teamIdx]=true;
+    activeTeamCount=teamActive.filter(Boolean).length;
     updateTeamVisibility();
     placePieces();
     saveGame();
@@ -1136,7 +960,7 @@ function updateTeamVisibility() {
 
         const row = document.getElementById("teamRow" + i);
 
-        if (row) row.classList.toggle("hidden", i >= activeTeamCount);
+        if (row) row.classList.toggle("hidden", !teamActive[i]); // D6：認布林陣列，不認連續計數
 
     }
 
@@ -1145,7 +969,7 @@ function updateTeamVisibility() {
 
         const row = document.getElementById("scoreRow" + i);
 
-        if (row) row.classList.toggle("hidden", i >= activeTeamCount);
+        if (row) row.classList.toggle("hidden", !teamActive[i]); // D6
 
     }
 
@@ -1154,7 +978,7 @@ function updateTeamVisibility() {
 
         const piece = document.getElementById("piece" + i);
 
-        if (piece) piece.style.display = i < activeTeamCount ? "" : "none";
+        if (piece) piece.style.display = teamActive[i] ? "" : "none"; // D6
 
     }
 
@@ -1177,7 +1001,7 @@ function placePieces() {
     const waiting = [];
     const posGroups = {};
     teams.forEach((team, index) => {
-        if (index >= activeTeamCount) return;
+        if (!teamActive[index]) return; // D6：只處理已啟用的隊伍
         if (!team.entered) {
             waiting.push(index);
             return;
@@ -1446,6 +1270,27 @@ function playLandSound(){
     }catch(e){}
 }
 
+// D12c：操作音效（沿用走路／落地音的 _getAudioCtx 合成做法，不新增音檔；音量小，不蓋過 BGM）
+// 按鈕 tick：極短高音；得分：上揚兩音；換隊：輕柔提示音
+function _playTone(freq, startAt, dur, gainVal, type){
+    const ctx = _getAudioCtx();
+    if(!ctx) return;
+    try{
+        const t = ctx.currentTime + startAt;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(gainVal, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.02);
+    }catch(e){}
+}
+function playClickSound(){ _playTone(660, 0, 0.06, 0.15); } // D12c：按鈕 tick
+function playScoreSound(){ _playTone(523, 0, 0.12, 0.18); _playTone(784, 0.09, 0.16, 0.18); } // D12c：得分上揚兩音
+function playTurnSound(){ _playTone(440, 0, 0.1, 0.15); _playTone(587, 0.08, 0.14, 0.15); } // D12c：換隊輕柔提示音
+
 // 櫻花瓣：12 片，位置／大小／速度／延遲隨機，CSS 動畫驅動
 (function createPetals(){
     const layer = document.getElementById("petalLayer");
@@ -1495,6 +1340,8 @@ const excellentBtn=document.getElementById("excellentBtn");
 // 題目按鈕在頂層綁定一次（第一次出題前主持人遙控也能生效；
 // showQuestion 內不再重複綁定，forceGod/forceTrial 流程內仍會暫時覆寫）
 closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); };
+// D12c：關閉鈕 tick（用 addEventListener，forceGod／forceTrial 覆寫 onclick 時仍保留）
+closeQuestionBtn.addEventListener("click", ()=>{ playClickSound(); });
 // 把目前題目推到 Firebase，讓手機端同步作答（20 秒倒數以 deadline 為準）
 function pushQuestionToFirebase(){
     if(!ROOM_CODE) return;
@@ -1502,20 +1349,62 @@ function pushQuestionToFirebase(){
     if(!text) return;
     const qid=Date.now();
     currentQid=qid;
+    const deadline=serverNow()+20000; // D2：用伺服器校正時間，不用本地 Date.now()（qid 仍用 Date.now()，只是唯一識別）
+    currentDeadline=deadline; // D13：存下 deadline，重整後可恢復倒數
     set(ref(db,"rooms/"+ROOM_CODE+"/question"),{
         text:text,
         teamIdx:currentTeam,
-        deadline:qid+20000,
+        deadline:deadline,
         qid:qid
     }).catch((e)=>{ console.warn("題目推送失敗",e); });
+    saveGame(); // D13：出題當下就存（含 currentQid／currentDeadline／pendingQuestion），重整才有得恢復
 }
 
-startAnswerBtn.onclick=()=>{ questionOverlay.classList.remove("show"); pushQuestionToFirebase(); startCountdown(); };
-correctBtn.onclick=()=>{ addScore(currentTeam,1); questionOverlay.classList.remove("show"); };
-excellentBtn.onclick=()=>{ addScore(currentTeam,2); questionOverlay.classList.remove("show"); };
+// A2：共用開始作答流程（題目層「開始作答」與側欄「開始作答」同一條路）
+// A5：計分兩階段——題目層剛出現時只留「開始作答」＋關閉，開獎回來計分時才顯示 ＋1／＋2
+function beginAnswering(){
+    if(!pendingQuestion) return;
+    questionOverlay.classList.remove("show");
+    pushQuestionToFirebase();
+    startCountdown();
+}
+function scoreCurrentTeam(point){
+    addScore(currentTeam, point);
+    playScoreSound(); // D12c：計分上揚兩音（放這裡可覆蓋主按鈕與 forceGod／forceTrial 的覆寫 handler）
+    currentDeadline=0; // D13：已計分，題目結束，重整不再恢復倒數
+    pendingQuestion=null;
+    questionBox.textContent="已＋"+point+" 分，請按 ➡ 下一隊";
+    rollBtn.disabled=true;
+}
+function setQuestionButtonsForAnswer(){
+    correctBtn.style.display="none";
+    excellentBtn.style.display="none";
+    startAnswerBtn.style.display="";
+}
+function setQuestionButtonsForScore(){
+    correctBtn.style.display="";
+    excellentBtn.style.display="";
+    startAnswerBtn.style.display="none";
+}
+
+startAnswerBtn.onclick=()=>{ beginAnswering(); };
+
+// C6：側欄「顯示題目」——把目前待答題目重新推上全螢幕題目層（作答階段按鈕）；
+// 無待答題目時不動作，題目框顯示提示
+document.getElementById("showQuestionBtn").addEventListener("click",()=>{
+    if(moving) return;
+    if(!pendingQuestion){ questionBox.textContent="目前沒有待回答的題目"; return; }
+    overlayQuestion.textContent=pendingQuestion;
+    questionOverlay.classList.add("show");
+    setQuestionButtonsForAnswer();
+});
+
+correctBtn.onclick=()=>{ scoreCurrentTeam(1); questionOverlay.classList.remove("show"); };
+excellentBtn.onclick=()=>{ scoreCurrentTeam(2); questionOverlay.classList.remove("show"); };
 
 // 開獎：把雙方答案顯示在開獎畫面（未作答顯示空白）
 function showReveal(){
+    currentDeadline=0; // D13：已開獎，題目結束，重整不再恢復倒數
     const title=document.getElementById("revealTitle");
     const husEl=document.getElementById("revealHusband");
     const wifeEl=document.getElementById("revealWife");
@@ -1536,6 +1425,14 @@ function showReveal(){
 document.getElementById("revealScoreBtn").addEventListener("click",()=>{
     document.getElementById("revealOverlay").classList.remove("show");
     questionOverlay.classList.add("show");
+    setQuestionButtonsForScore();
+});
+
+// C6：開獎「跳過計分／直接下一隊」——關開獎層、清掉本題待答狀態，直接走下一隊流程
+document.getElementById("revealSkipBtn").addEventListener("click",()=>{
+    document.getElementById("revealOverlay").classList.remove("show");
+    pendingQuestion=null;
+    document.getElementById("nextBtn").click();
 });
 
 let moving=false;
@@ -1545,37 +1442,162 @@ let history = [];
 // 自動存檔（2026-11-30：重新整理 / 瀏覽器當掉後可接著玩）
 // 每次狀態變動就存一份到 localStorage；載入時若有存檔就還原，
 // 連房間碼一起存，手機不用重掃。回大廳時清除存檔。
+// D4：loadSave 逐欄位驗證＋損壞欄位以預設值取代；嚴重損壞丟棄整份並改讀備份 key。
+// D5：history 上限 100 筆；QuotaExceededError 警告一次，改存不含 history 的精簡版。
+// D13：加存 currentQid／currentDeadline／pendingQuestion，重整後可恢復倒數。
 // -------------------------------
 const SAVE_KEY = "coupleBoardGameSave";
-function saveGame(){
+const SAVE_BAK_KEY = "coupleBoardGameSaveBak"; // D4：備份 key，每次 saveGame 成功時同步寫
+let saveQuotaWarned = false; // D5：存檔空間警告每頁只顯示一次
+let loadSaveDiscarded = false; // D4：主檔＋備份都嚴重損壞時為 true，restoreGame 顯示一次提示
+
+function _clampInt(v, lo, hi, dflt){
+    const n = (typeof v === "number" && Number.isFinite(v)) ? Math.trunc(v) : dflt;
+    return Math.max(lo, Math.min(hi, n));
+}
+function _defaultJourney(){
+    return { hasMetGod: false, hasTrial: false, usedGodQuestions: [], usedTrialQuestions: [] };
+}
+function _sanitizeTeam(t, idx){
+    // D4：單隊損壞只修該隊，不丟整份存檔
+    const dflt = { name: ["第一隊","第二隊","第三隊","第四隊","第五隊"][idx],
+        position: 0, score: 0, entered: false, journey: _defaultJourney() };
+    if(!t || typeof t !== "object") return dflt;
+    const j = (t.journey && typeof t.journey === "object") ? t.journey : {};
+    return {
+        name: (typeof t.name === "string" && t.name) ? t.name : dflt.name,
+        position: _clampInt(t.position, 0, 30, 0), // D4：position 夾到 0–30，99 這類壞值不再讓 placePieces 拋錯
+        score: (typeof t.score === "number" && Number.isFinite(t.score)) ? Math.trunc(t.score) : 0,
+        entered: !!t.entered,
+        journey: {
+            hasMetGod: !!j.hasMetGod,
+            hasTrial: !!j.hasTrial,
+            usedGodQuestions: Array.isArray(j.usedGodQuestions) ? j.usedGodQuestions.filter(q => typeof q === "string") : [],
+            usedTrialQuestions: Array.isArray(j.usedTrialQuestions) ? j.usedTrialQuestions.filter(q => typeof q === "string") : []
+        }
+    };
+}
+function _sanitizeHistoryEntry(e){
+    // D4：history 每筆須結構完整（currentTeam、dice、5 隊 position／score 皆為數值），否則整筆丟棄
+    if(!e || typeof e !== "object") return null;
+    if(!Array.isArray(e.teams) || e.teams.length !== 5) return null;
+    for(const t of e.teams){
+        if(!t || typeof t !== "object") return null;
+        if(typeof t.position !== "number" || !Number.isFinite(t.position)) return null;
+        if(typeof t.score !== "number" || !Number.isFinite(t.score)) return null;
+    }
+    return {
+        currentTeam: _clampInt(e.currentTeam, 0, 4, 0),
+        dice: (typeof e.dice === "string" && /^[1-6]$/.test(e.dice)) ? e.dice : "1",
+        teams: e.teams.map((t, i) => _sanitizeTeam(t, i))
+    };
+}
+function _sanitizeSave(data){
+    // 頂層嚴重損壞（非物件、版本不對、隊伍不是 5 隊陣列）→ 整份無效，回傳 null 由呼叫端改讀備份
+    if(!data || typeof data !== "object" || data.v !== 1) return null;
+    if(!Array.isArray(data.teams) || data.teams.length !== 5) return null;
+    const out = {};
+    out.v = 1;
+    out.teams = data.teams.map((t, i) => _sanitizeTeam(t, i));
+    out.currentTeam = _clampInt(data.currentTeam, 0, 4, 0);
+    const savedCount = _clampInt(data.activeTeamCount, 0, 5, 2);
+    // D6：teamActive 還原；舊存檔沒有該欄位時用 activeTeamCount 推導（前 N 隊為 true）
+    if(Array.isArray(data.teamActive) && data.teamActive.length === 5 && data.teamActive.every(v => typeof v === "boolean")){
+        out.teamActive = data.teamActive.slice();
+    } else if(data.teams.every(t => t && typeof t.active === "boolean")){
+        out.teamActive = data.teams.map(t => !!t.active);
+    } else {
+        out.teamActive = [false, false, false, false, false];
+        for(let i = 0; i < savedCount; i++) out.teamActive[i] = true;
+    }
+    out.activeTeamCount = out.teamActive.filter(Boolean).length;
+    out.gameOver = !!data.gameOver;
+    out.dice = (typeof data.dice === "string" && /^[1-6]$/.test(data.dice)) ? data.dice : "1";
+    out.roomCode = (typeof data.roomCode === "string" && /^[A-HJ-NP-Z2-9]{4}$/.test(data.roomCode)) ? data.roomCode : "";
+    out.history = Array.isArray(data.history)
+        ? data.history.map(_sanitizeHistoryEntry).filter(Boolean).slice(-100) // D5：讀檔時也只留最近 100 筆
+        : [];
+    // D13：倒數恢復用欄位
+    out.currentQid = (typeof data.currentQid === "number" && Number.isFinite(data.currentQid)) ? Math.trunc(data.currentQid) : 0;
+    out.currentDeadline = (typeof data.currentDeadline === "number" && Number.isFinite(data.currentDeadline)) ? data.currentDeadline : 0;
+    out.pendingQuestion = (typeof data.pendingQuestion === "string" && data.pendingQuestion) ? data.pendingQuestion : null;
+    return out;
+}
+function _loadSaveFromKey(key){
     try{
-        localStorage.setItem(SAVE_KEY, JSON.stringify({
-            v: 1,
-            teams: JSON.parse(JSON.stringify(teams)),
-            currentTeam,
-            activeTeamCount,
-            gameOver,
-            dice: dice.dataset.face || "1",
-            roomCode: ROOM_CODE,
-            history
-        }));
-    }catch(e){ /* 存檔失敗不影響遊戲 */ }
+        const raw = localStorage.getItem(key);
+        if(!raw) return null;
+        return _sanitizeSave(JSON.parse(raw));
+    }catch(e){ return null; }
+}
+function _buildSavePayload(includeHistory){
+    return {
+        v: 1,
+        teams: JSON.parse(JSON.stringify(teams)),
+        currentTeam,
+        activeTeamCount,
+        teamActive: teamActive.slice(), // D6
+        gameOver,
+        dice: dice.dataset.face || "1",
+        roomCode: ROOM_CODE,
+        history: includeHistory ? history : [], // D5：精簡版不含 history
+        currentQid, // D13
+        currentDeadline, // D13
+        pendingQuestion // D13
+    };
+}
+function saveGame(){
+    // D5：history 上限 100 筆（超過時丟最舊的），寫入量不再隨局數無限成長
+    if(history.length > 100) history.splice(0, history.length - 100);
+    let json;
+    try{
+        json = JSON.stringify(_buildSavePayload(true));
+        localStorage.setItem(SAVE_KEY, json);
+    }catch(e){
+        const quota = e && (e.name === "QuotaExceededError" || e.code === 22 || e.name === "NS_ERROR_DOM_QUOTA_REACHED");
+        if(quota && !saveQuotaWarned){
+            // D5：滿了只警告一次（題目框文字＋console，不用 alert 擋流程）
+            saveQuotaWarned = true;
+            console.warn("⚠️ localStorage 已滿，存檔可能無法保留，請盡快結束本局", e);
+            try{ questionBox.textContent = "⚠️ 存檔空間已滿，舊紀錄可能無法保留，請盡快結束本局"; }catch(_){}
+        }
+        if(quota){
+            // D5：改存不含 history 的精簡版，至少保住隊伍／位置／分數／輪次
+            try{ localStorage.setItem(SAVE_KEY, JSON.stringify(_buildSavePayload(false))); }catch(_){}
+        }
+        return;
+    }
+    // D4：主檔寫成功才同步寫備份（備份失敗不影響遊戲、不警告）
+    try{ localStorage.setItem(SAVE_BAK_KEY, json); }catch(_){}
 }
 function clearSave(){
     try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+    try{ localStorage.removeItem(SAVE_BAK_KEY); }catch(e){} // D4：清存檔時備份一起清，否則舊備份會在下次載入時復活
 }
 function loadSave(){
+    const main = _loadSaveFromKey(SAVE_KEY);
+    if(main) return main;
+    const bak = _loadSaveFromKey(SAVE_BAK_KEY);
+    if(bak){
+        console.warn("主存檔損壞，已改讀備份存檔");
+        return bak;
+    }
+    // 主檔＋備份都無效（且確實有存過檔）→ 標記已丟棄，restoreGame 顯示一次提示
     try{
-        const raw = localStorage.getItem(SAVE_KEY);
-        if(!raw) return null;
-        const data = JSON.parse(raw);
-        if(!data || data.v !== 1 || !Array.isArray(data.teams) || data.teams.length !== 5) return null;
-        return data;
-    }catch(e){ return null; }
+        if(localStorage.getItem(SAVE_KEY) || localStorage.getItem(SAVE_BAK_KEY)) loadSaveDiscarded = true;
+    }catch(e){}
+    return null;
 }
 function restoreGame(){
     const data = loadSave();
-    if(!data) return false;
+    if(!data){
+        // D4：整份存檔嚴重損壞已丟棄，顯示一次提示（題目框文字，不用 alert 擋流程）
+        if(loadSaveDiscarded){
+            console.warn("存檔已損壞無法還原，已重新開始新遊戲");
+            try{ questionBox.textContent = "⚠️ 先前的存檔已損壞，已重新開始新遊戲"; }catch(e){}
+        }
+        return false;
+    }
     data.teams.forEach((t, i) => {
         if(!teams[i] || !t) return;
         teams[i].position = t.position|0;
@@ -1592,10 +1614,16 @@ function restoreGame(){
     currentTeam = data.currentTeam|0;
     if(currentTeam < 0) currentTeam = 0;
     if(currentTeam > 4) currentTeam = 4;
-    activeTeamCount = data.activeTeamCount|0;
-    if(activeTeamCount < 0) activeTeamCount = 0;
-    if(activeTeamCount > 5) activeTeamCount = 5;
-    if(activeTeamCount > 0 && currentTeam >= activeTeamCount) currentTeam = activeTeamCount - 1;
+    // D6：還原 teamActive（loadSave 已驗證／由舊 activeTeamCount 推導）；計數與布林陣列同步
+    if(Array.isArray(data.teamActive) && data.teamActive.length === 5){
+        teamActive = data.teamActive.map(Boolean);
+    } else {
+        teamActive = [false, false, false, false, false];
+        for(let i = 0; i < Math.min(5, data.activeTeamCount|0); i++) teamActive[i] = true;
+    }
+    activeTeamCount = teamActive.filter(Boolean).length;
+    // 目前隊伍未啟用時，移到第一隊已啟用的隊伍
+    if(activeTeamCount > 0 && !teamActive[currentTeam]) currentTeam = teamActive.findIndex(Boolean);
     gameOver = !!data.gameOver;
     if(Array.isArray(data.history)) history = data.history;
     if(typeof data.dice === "string") setDiceFace(data.dice);
@@ -1610,6 +1638,24 @@ function restoreGame(){
         const s2 = document.getElementById("teamScore" + index);
         if(s2) s2.textContent = team.score;
     });
+    // D13：答題中途重整——若 deadline 未過期，從剩餘秒數恢復倒數；已過期則提示中斷
+    if(!gameOver && data.currentQid && data.pendingQuestion && data.currentDeadline){
+        const remainMs = data.currentDeadline - serverNow();
+        if(remainMs > 0){
+            currentQid = data.currentQid;
+            currentDeadline = data.currentDeadline;
+            pendingQuestion = data.pendingQuestion;
+            overlayQuestion.textContent = pendingQuestion;
+            questionBox.textContent = pendingQuestion;
+            setQuestionButtonsForAnswer();
+            startCountdown(Math.ceil(remainMs / 1000));
+        } else {
+            currentQid = 0;
+            currentDeadline = 0;
+            pendingQuestion = null;
+            questionBox.textContent = "上一題已中斷，請重新出題";
+        }
+    }
     if(gameOver){
         rollBtn.disabled = true;
         showWinner();
@@ -1651,11 +1697,13 @@ function forceGod(team){
         team.journey.hasMetGod=true;
         questionBox.textContent="✝️ 遇見神\n"+gq;
         overlayQuestion.textContent="✝️ 遇見神\n"+gq;
+        pendingQuestion="✝️ 遇見神\n"+gq;
+        setQuestionButtonsForAnswer();
         questionOverlay.classList.add("show");
         const handler=()=>{ resolve(); };
         closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); handler(); };
-        correctBtn.onclick=()=>{ addScore(currentTeam,1); questionOverlay.classList.remove("show"); handler(); };
-        excellentBtn.onclick=()=>{ addScore(currentTeam,2); questionOverlay.classList.remove("show"); handler(); };
+        correctBtn.onclick=()=>{ scoreCurrentTeam(1); questionOverlay.classList.remove("show"); handler(); };
+        excellentBtn.onclick=()=>{ scoreCurrentTeam(2); questionOverlay.classList.remove("show"); handler(); };
     });
 }
 
@@ -1668,11 +1716,13 @@ function forceTrial(team){
         team.journey.hasTrial=true;
         questionBox.textContent="🌑 婚姻試煉\n"+tq;
         overlayQuestion.textContent="🌑 婚姻試煉\n"+tq;
+        pendingQuestion="🌑 婚姻試煉\n"+tq;
+        setQuestionButtonsForAnswer();
         questionOverlay.classList.add("show");
         const handler=()=>{ resolve(); };
         closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); handler(); };
-        correctBtn.onclick=()=>{ addScore(currentTeam,1); questionOverlay.classList.remove("show"); handler(); };
-        excellentBtn.onclick=()=>{ addScore(currentTeam,2); questionOverlay.classList.remove("show"); handler(); };
+        correctBtn.onclick=()=>{ scoreCurrentTeam(1); questionOverlay.classList.remove("show"); handler(); };
+        excellentBtn.onclick=()=>{ scoreCurrentTeam(2); questionOverlay.classList.remove("show"); handler(); };
     });
 }
 
@@ -1708,9 +1758,11 @@ rollBtn.addEventListener("click",()=>{
 
 if(gameOver) return;
 
-if(activeTeamCount===0) return;
+if(activeTeamCount===0){ questionBox.textContent="請先加入至少 2 隊"; return; }
 
 if(moving) return;
+
+if(questionOverlay.classList.contains("show")) return;
 
 updateNames();
 history.push({
@@ -1831,6 +1883,9 @@ moveStep(now+1,target,finish);
 // 0~1s 進場 → 1~4s 展示 → 4~5s 離場
 // -------------------------------
 
+// D12a：神／試煉事件動畫統一採「疊加」——不暫停 bgm，事件音效直接疊在 bgm 上，
+// 動畫結束時不動 bgm（動畫前是什麼狀態、結束後就是什麼狀態）；
+// 只有 showBlessingLead（終點前導）與 showRepairVerse（試煉失敗）會暫停 bgm，且結束時恢復。
 function showGodAnimation(){
     return new Promise(resolve=>{
         const el=document.getElementById("godOverlay");
@@ -1887,6 +1942,8 @@ if(currentSpace.blessing){
         team.journey.hasMetGod=true;
         questionBox.textContent="✝️ 遇見神\n"+gq;
         overlayQuestion.textContent="✝️ 遇見神\n"+gq;
+        pendingQuestion="✝️ 遇見神\n"+gq;
+        setQuestionButtonsForAnswer();
         questionOverlay.classList.add("show");
         return;
     }
@@ -1903,6 +1960,8 @@ if(currentSpace.trial){
         team.journey.hasTrial=true;
         questionBox.textContent="🌑 婚姻試煉\n"+tq;
         overlayQuestion.textContent="🌑 婚姻試煉\n"+tq;
+        pendingQuestion="🌑 婚姻試煉\n"+tq;
+        setQuestionButtonsForAnswer();
         questionOverlay.classList.add("show");
         return;
     }
@@ -1911,6 +1970,8 @@ if(currentSpace.trial){
 if(currentSpace.question){
     questionBox.textContent=currentSpace.question;
     overlayQuestion.textContent=currentSpace.question;
+    pendingQuestion=currentSpace.question;
+    setQuestionButtonsForAnswer();
     questionOverlay.classList.add("show");
 }
 
@@ -1920,22 +1981,24 @@ if(currentSpace.question){
 // 下一隊
 // -------------------------------
 
-document
+const nextBtn=document.getElementById("nextBtn");
 
-.getElementById("nextBtn")
+nextBtn
 
 .addEventListener("click",()=>{
 
+if(moving) return;
+
 if(activeTeamCount===0) return;
 
-currentTeam++;
+// D6：輪次跳過未啟用的隊（最多繞一圈；若只剩目前這隊啟用，繞回自己）
+let _guard = 0;
+do {
+    currentTeam = (currentTeam + 1) % 5;
+    _guard++;
+} while (!teamActive[currentTeam] && _guard < 5);
 
-if(currentTeam>=activeTeamCount){
-
-currentTeam=0;
-
-}
-
+playTurnSound(); // D12c：換隊輕柔提示音
 updateTurn();
 
 viewport.classList.add("follow-cam");
@@ -1945,6 +2008,9 @@ spotlightTeam(currentTeam);
 setTimeout(()=>{
     viewport.classList.remove("follow-cam");
 },900);
+
+// A5：計分後鎖住的擲骰，下一隊才恢復（遊戲結束時保持鎖住）
+if(!gameOver) rollBtn.disabled=false;
 
 saveGame();
 
@@ -1973,31 +2039,57 @@ function addScore(index,point=1){
 
 }
 // -------------------------------
-// 10 秒倒數
+// 20 秒倒數
 // -------------------------------
 
 const overlay=document.getElementById("countdownOverlay");
 const countdownNumber=document.getElementById("countdownNumber");
+// C7：倒數進度條內層（寬度 = 剩餘秒數 / 20）
+const countdownProgressFill=document.getElementById("countdownProgressFill");
+function setCountdownProgress(time){
+    if(countdownProgressFill) countdownProgressFill.style.width=Math.max(0,Math.min(100,time/20*100))+"%";
+}
 
-document
-.getElementById("countdownBtn")
-.addEventListener("click",startCountdown);
+const countdownBtn=document.getElementById("countdownBtn");
+
+countdownBtn.addEventListener("click",()=>{
+    if(moving) return;
+    if(!pendingQuestion){ questionBox.textContent="目前沒有待回答的題目"; return; }
+    beginAnswering();
+});
+
+// C11：倒數取消鈕——只做 Undo 的倒數重置部分（停倒數／停心跳聲／關 overlay／
+// 清 pendingQuestion 與 currentQid），不觸發開獎、不動棋子與分數
+document.getElementById("cancelCountdownBtn").addEventListener("click",()=>{
+    clearInterval(countdownTimer); countdownTimer=null;
+    heartSound.pause(); heartSound.currentTime=0;
+    endSound.pause(); endSound.currentTime=0;
+    currentQid=0;
+    currentDeadline=0; // D13
+    pendingQuestion=null;
+    setCountdownProgress(0);
+    overlay.classList.remove("show");
+});
 
 let countdownTimer=null;
 
-function startCountdown(){
+function startCountdown(resumeSeconds){
+    if(!pendingQuestion) return;
     if(countdownTimer){ clearInterval(countdownTimer); countdownTimer=null; }
-    resumeBgm = !bgm.paused;
-
-// 前 10 秒：輕快背景音樂（bgm）。原本沒播就先播起來，後 10 秒再換心跳聲。
-if(bgm.paused){ bgm.play().catch(()=>{}); }
+    // D12a：倒數只在主持人有開音樂（musicPlaying===true）時才播 bgm；
+    // 之前不管有沒有關音樂都自動播起來，且 musicPlaying 旗標沒跟著變，按鈕文字常與實際相反。
+    // resumeBgm 改認 musicPlaying：倒數結束的 endSound 播完後，只在原本有開音樂時才恢復 bgm。
+    resumeBgm = musicPlaying;
+    if(musicPlaying && bgm.paused){ bgm.play().catch(()=>{}); }
 heartSound.pause();
 heartSound.currentTime = 0;
-let time=20;
+// D13：重整恢復倒數時從剩餘秒數繼續（resumeSeconds 由 restoreGame 傳入；正常出題為 20 秒）
+let time=(typeof resumeSeconds === "number" && resumeSeconds > 0) ? Math.min(20, Math.ceil(resumeSeconds)) : 20;
 
 overlay.classList.add("show");
 
 countdownNumber.textContent=time;
+setCountdownProgress(time);
 
 countdownTimer=setInterval(()=>{
 
@@ -2006,6 +2098,7 @@ time--;
 if(time>0){
 
 countdownNumber.textContent=time;
+setCountdownProgress(time);
 
 if(time===10){
     // 進入最後 10 秒：停輕音樂，改心跳聲提升緊張感
@@ -2021,6 +2114,7 @@ countdownTimer=null;
 heartSound.pause();
 heartSound.currentTime = 0;
 endSound.currentTime = 0;
+setCountdownProgress(0); // 時間用完了，進度條歸零
 
 endSound.play().catch(() => {});
 countdownNumber.textContent="時間到！";
@@ -2057,6 +2151,7 @@ function finishCountdownEarly(){
     heartSound.currentTime=0;
     bgm.pause();
     endSound.currentTime=0;
+    setCountdownProgress(0); // 提前結束也視為時間用完，進度條歸零
     endSound.play().catch(()=>{});
     countdownNumber.textContent="都答完啦！";
     setTimeout(()=>{
@@ -2071,6 +2166,9 @@ function finishCountdownEarly(){
 // 是否到終點
 // -------------------------------
 
+// A3：結算計時器先存成變數，Undo 才能取消
+let winnerTimeout=null;
+
 function checkWinner(){
 
 const team=teams[currentTeam];
@@ -2079,8 +2177,11 @@ if(team.position===spaces.length-1){
 
 gameOver=true;
 rollBtn.disabled=true;
+nextBtn.disabled=true;
+countdownBtn.disabled=true;
+questionBox.textContent="遊戲結束";
 
-setTimeout(()=>{
+winnerTimeout=setTimeout(()=>{
 
 showWinner();
 
@@ -2138,10 +2239,9 @@ if(alreadyTriggered&&target<spaces.length-1){
     moveStep(target,extraTarget,()=>{
         team.position=extraTarget;
         placePieces();
-        showQuestion();
         checkWinner();
-        moving=false;
-        saveGame();
+        // A4：等 showQuestion（神／試煉 5 秒動畫）跑完才解鎖，動畫中不能重複擲骰
+        showQuestion().finally(()=>{ moving=false; saveGame(); });
         setTimeout(()=>{ viewport.classList.remove("follow-cam"); },850);
     });
     return;
@@ -2149,12 +2249,10 @@ if(alreadyTriggered&&target<spaces.length-1){
 
 placePieces();
 
-showQuestion();
-
 checkWinner();
 
-moving=false;
-saveGame();
+// A4：等 showQuestion（神／試煉 5 秒動畫）跑完才解鎖，動畫中不能重複擲骰
+showQuestion().finally(()=>{ moving=false; saveGame(); });
 
 setTimeout(()=>{
     viewport.classList.remove("follow-cam");
@@ -2207,9 +2305,13 @@ document
 
 // 隊伍數量 −/＋ 按鈕
 document.getElementById("teamCountMinus").addEventListener("click",()=>{
+    if(moving) return;
+    playClickSound(); // D12c
     setActiveTeamCount(activeTeamCount - 1);
 });
 document.getElementById("teamCountPlus").addEventListener("click",()=>{
+    if(moving) return;
+    playClickSound(); // D12c
     setActiveTeamCount(activeTeamCount + 1);
 });
 // -------------------------------
@@ -2315,8 +2417,8 @@ const cy=projectY(py+44);
 const vw=viewport.clientWidth;
 const vh=viewport.clientHeight;
 
-// 追焦：放大到 1.5 倍（FOCUS_SCALE），平滑把目前移動中的隊伍置中
-const s=Math.max(zoomMinScale(), Math.min(ZOOM_MAX, FOCUS_SCALE));
+// 追焦：放大到 FOCUS_SCALE（手機 1.0／桌機 1.5），平滑把目前移動中的隊伍置中
+const s=Math.max(zoomMinScale(), Math.min(ZOOM_MAX, focusScale()));
 const targetX=vw/2 - cx*s;
 const targetY=vh/2 - cy*s;
 
@@ -2328,7 +2430,7 @@ animateCameraTo(targetX,targetY,s,620);
 // 開場地圖鏡頭動畫
 // -------------------------------
 
-const INTRO_HOLD_MS=10000;
+const INTRO_HOLD_MS=5000;
 const INTRO_MOVE_MS=2600;
 
 let introPlaying=false;
@@ -2391,8 +2493,8 @@ const sy=sPoints[0].y;
 const vw=viewport.clientWidth;
 const vh=viewport.clientHeight;
 
-// 縮放：聚焦放大到 1.5 倍（FOCUS_SCALE），看清 START 與周圍角色
-const s=Math.max(zoomMinScale(), Math.min(ZOOM_MAX, FOCUS_SCALE));
+// 縮放：聚焦放大（FOCUS_SCALE，手機 1.0／桌機 1.5），看清 START 與周圍角色
+const s=Math.max(zoomMinScale(), Math.min(ZOOM_MAX, focusScale()));
 
 // 中心略偏右上，好讓位於 START 左/下方的角色也入鏡
 const fx=sx-60, fy=projectY(sy-40);
@@ -2404,6 +2506,9 @@ return { x: vw/2 - fx*s, y: vh/2 - fy*s, s:s };
 function playIntro(){
 
 introPlaying=true;
+
+// C8：開場期間顯示「即將開始…（點一下跳過）」提示（pointerdown 跳過機制本來就在）
+document.getElementById("introHint")?.classList.add("show");
 
 cancelCamAnim();
 
@@ -2433,6 +2538,7 @@ introMoveTimer=setTimeout(()=>{
 
     animateCameraTo(t.x,t.y,t.s,INTRO_MOVE_MS,()=>{
         viewport.classList.remove("intro-animating");
+        document.getElementById("introHint")?.classList.remove("show");
         viewX=t.x;
         viewY=t.y;
         viewScale=t.s;
@@ -2451,6 +2557,7 @@ if(!introPlaying) return;
 
 introPlaying=false;
 clearTimeout(introMoveTimer);
+document.getElementById("introHint")?.classList.remove("show");
 
 viewport.classList.remove("intro-animating");
 
@@ -2539,7 +2646,9 @@ viewport.addEventListener("dragstart",e=>e.preventDefault());
 const ZOOM_MAX=2.0;
 
 // 聚焦倍率：載入後放大到 START、跟隨鏡頭放大到隊伍時用的倍率
-const FOCUS_SCALE=1.5;
+// C1：手機上降為 1.0（1.5 會在 390px 上變成只看得到約 160px 寬的鑰匙孔）；
+// 呼叫時即時取值，resize 後的下一次聚焦／開場自動用新值
+function focusScale(){ return window.innerWidth<=640 ? 1.0 : 1.5; }
 
 // 最小縮放：動態依目前地圖尺寸與 viewport 計算，
 // 永遠允許縮小到「完整看到整張遊戲地圖」（並留些空白邊），
@@ -2707,7 +2816,7 @@ teams.forEach((team,index)=>{
         if(hasSave){
             clearSave();
             try{ sessionStorage.setItem("cbgt_autostart", "1"); }catch(e){}
-            location.reload();
+            clearRoomAndReload(); // D14：新遊戲先清 Firebase 舊房間再 reload
             return;
         }
         hideStart();
@@ -2715,7 +2824,7 @@ teams.forEach((team,index)=>{
     });
     if(continueBtn) continueBtn.addEventListener("click", ()=>{
         hideStart();
-        // 繼續遊戲：不跑 10 秒開場，直接聚焦到輪到的隊伍
+        // 繼續遊戲：不跑開場，直接聚焦到輪到的隊伍
         spotlightTeam(currentTeam);
     });
     if(howBtn && howModal) howBtn.addEventListener("click", ()=>{ howModal.classList.add("show"); });
@@ -2751,19 +2860,27 @@ questionBox.textContent=
 // -------------------------------
 
 document.getElementById("rulesBtn").addEventListener("click",()=>{
-    alert(
-"📋 遊戲規則\n\n"+
-"1️⃣ 各隊輪流擲骰前進\n"+
-"2️⃣ 停在格子上回答該格題目\n"+
-"3️⃣ 答對 +1 分、優秀回答 +2 分\n"+
-"4️⃣ 抵達終點後，總分最高者獲勝！"
-    );
+    // C5：改開玩法說明彈窗（內容已是 6 步＋20 秒），不再用舊 alert
+    document.getElementById("howToModal").classList.add("show");
 });
+
+// D14：新遊戲／返回大廳清掉 Firebase 舊房間（rooms/{oldRoomCode}），舊手機停在舊房間才不會無提示殘留。
+// remove() 是 async、reload 會中斷它，所以用 .finally(reload)＋800ms 保底計時器，確保一定會 reload。
+function clearRoomAndReload(){
+    const code = ROOM_CODE;
+    let done = false;
+    const go = ()=>{ if(!done){ done = true; location.reload(); } };
+    if(!code){ go(); return; }
+    try{
+        remove(ref(db, "rooms/" + code)).catch((e)=>{ console.warn("清除舊房間失敗", e); }).finally(go);
+        setTimeout(go, 800); // 保底：remove 卡住也不卡死 reload
+    }catch(e){ go(); }
+}
 
 document.getElementById("homeBtn").addEventListener("click",()=>{
     if(confirm("確定要返回大廳重新開始？目前的進度會消失。")){
         clearSave();
-        location.reload();
+        clearRoomAndReload(); // D14：先清 Firebase 舊房間再 reload
     }
 });
 
@@ -2772,7 +2889,7 @@ document.getElementById("homeBtn").addEventListener("click",()=>{
 // -------------------------------
 
 console.log(
-"%c夫妻人生旅程 Wedding Edition",
+"%c夫妻人生旅程",
 "color:#ff4d88;font-size:20px;font-weight:bold;"
 );
 
@@ -2886,7 +3003,7 @@ function showWinner(){
 
     teams.forEach((team,index)=>{
 
-        if(index>=activeTeamCount) return;
+        if(!teamActive[index]) return; // D6
 
         if(team.score>maxScore){
 
@@ -2896,7 +3013,7 @@ function showWinner(){
 
     });
 
-    const winners=teams.filter((team,index)=>index<activeTeamCount&&team.score===maxScore);
+    const winners=teams.filter((team,index)=>teamActive[index]&&team.score===maxScore); // D6
 
     const winnerTitle=document.getElementById("winnerTitle");
 
@@ -2914,6 +3031,8 @@ function showWinner(){
 winnerSound.pause();
 winnerSound.currentTime = 0;
 winnerSound.play().catch(()=>{});
+// A6：贏家揭曉加掌聲＋彩帶（延 0.5 秒等 winner 音效起頭）
+setTimeout(()=>{ applauseSound.play().catch(()=>{}); playConfetti(); },500);
     winnerOverlay.classList.add("show");
 
 }
@@ -2923,6 +3042,23 @@ undoBtn.onclick = () => {
 
 // 走路動畫中不接受 Undo，避免動畫繼續跑、狀態打架
 if(moving) return;
+
+// A3：Undo 真正重置——停掉倒數／音效／結算與修復經文計時器，清除待答題目
+clearInterval(countdownTimer); countdownTimer=null;
+setCountdownProgress(0);
+heartSound.pause(); heartSound.currentTime=0;
+endSound.pause(); endSound.currentTime=0;
+playClickSound(); // D12c：Undo tick
+currentQid=0;
+currentDeadline=0; // D13：Undo 清掉恢復中的倒數（恢復後又被 Undo 清掉是正常的）
+pendingQuestion=null;
+if(winnerTimeout){ clearTimeout(winnerTimeout); winnerTimeout=null; }
+if(repairVerseTimer){ clearTimeout(repairVerseTimer); repairVerseTimer=null; }
+// 修復經文畫面不論在哪個階段都要關掉（第二階段計時器已跑完、本身是 null）
+stopEventSound("god"); stopEventSound("trial");
+document.getElementById("trialFailOverlay").classList.remove("show");
+document.getElementById("repairVerseOverlay").classList.remove("show");
+overlay.classList.remove("show");
 
 if (history.length === 0) {
 
@@ -2952,6 +3088,8 @@ setDiceFace(state.dice);
     // 終點結算後 Undo 也要把遊戲解鎖，否則贏家畫面關了、骰子還是鎖死的（2026-11-30 修復）
     gameOver=false;
     rollBtn.disabled=false;
+    nextBtn.disabled=false;
+    countdownBtn.disabled=false;
 
     // 更新棋子位置
     placePieces();
@@ -2986,7 +3124,7 @@ setDiceFace(state.dice);
     saveGame();
 
 };
-winnerBtn.onclick=showWinner;
+winnerBtn.onclick=()=>{ if(moving) return; showWinner(); };
 
 closeWinner.onclick=()=>{
 
