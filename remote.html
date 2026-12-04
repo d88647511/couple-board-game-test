@@ -84,6 +84,9 @@ button:active {
     display:none !important;
 }
 
+/* D1：載入失敗提示橫幅（全版紅色，置頂；平時 hidden） */
+.conn-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 999999; background: #d32f2f; color: #fff; font-size: 16px; font-weight: 700; line-height: 1.5; text-align: center; padding: 12px 16px; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+
 @media (prefers-reduced-motion: reduce) {
     .dice-icon.rolling { animation: none; }
 }
@@ -92,6 +95,9 @@ button:active {
 
 </head>
 <body>
+
+<!-- D1：載入失敗提示橫幅（平時 hidden） -->
+<div id="connBanner" class="conn-banner" hidden role="alert"></div>
 
 <div class="dice-container">
     <div id="diceIcon" class="dice-icon">🎲</div>
@@ -102,10 +108,14 @@ button:active {
 
 <button id="permissionBtn" class="permission-btn hidden">點擊啟用甩動控制</button>
 
+<script>
+// D1 保底看門狗：遙控頁模組 6 秒內未設定 window.__remoteReady 時顯示提示
+(function(){var MSG="⚠️ 無法連線到作答伺服器，請檢查網路；可改口頭作答繼續遊戲";function show(){var b=document.getElementById("connBanner");if(b){b.textContent=MSG;b.hidden=false;}}window.addEventListener("error",function(e){var f=(e.filename||"")+" "+(e.message||"");if(/vendor|firebase/i.test(f))show();},true);setTimeout(function(){if(!window.__remoteReady)show();},6000);})();
+</script>
 <script type="module">
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
-import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+import { initializeApp } from "./vendor/firebase-app.js";
+import { getDatabase, ref, set } from "./vendor/firebase-database.js"; // Wave 3 G：刪 E 組留下的未使用 onValue import
 
 const firebaseConfig = {
   apiKey: "AIzaSyBg-YvvfUNvJNDYlzyd2bA0MuWXotvz5sg",
@@ -119,6 +129,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
+window.__remoteReady = true; // D1：遙控頁模組已載入，看門狗據此判斷
 
 const diceIcon = document.getElementById("diceIcon");
 const diceLabel = document.getElementById("diceLabel");
@@ -149,6 +160,7 @@ let shakePermissionGranted = false;
 let shakeEnabled = false;
 let lastShakeTime = 0;
 const SHAKE_COOLDOWN = 1000;
+let lastBtnRollMs = 0; // D7：遙控按鈕 1 秒冷卻（SHAKE_COOLDOWN 只管甩動、不管按鈕）
 const SHAKE_THRESHOLD = 25;
 
 function playDiceSound() {
@@ -163,8 +175,17 @@ function triggerDiceAnimation() {
 
 async function sendRollCommand() {
     const timestamp = Date.now();
-    await set(ref(db, "remote/roll"), timestamp);
-    console.log("已寫入 timestamp:", timestamp);
+    // D7：寫入失敗要 catch 並改按鈕文案（斷線時不再靜默播本地動畫假裝已送出）
+    try {
+        await set(ref(db, "remote/roll"), timestamp);
+        console.log("已寫入 timestamp:", timestamp);
+        rollBtn.textContent = "🎲 點我擲骰";
+        return true;
+    } catch (e) {
+        console.warn("擲骰指令送出失敗", e);
+        rollBtn.textContent = "⚠️ 未送出，請重按";
+        return false;
+    }
 }
 
 async function rollDice() {
@@ -239,6 +260,10 @@ function disableShakeDetection() {
 }
 
 rollBtn.onclick = async () => {
+    // D7：按鈕 1 秒冷卻，雙擊只擲一次
+    const now = Date.now();
+    if (now - lastBtnRollMs < 1000) return;
+    lastBtnRollMs = now;
     console.log("按鈕被按了");
     rollBtn.style.background = "#ff99bb";
     setTimeout(() => rollBtn.style.background = "", 100);

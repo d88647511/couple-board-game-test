@@ -3437,3 +3437,23 @@ closeWinner.onclick=()=>{
 // 沒存檔就全新開始。房間碼已在 setupAnswerQR 裡從存檔沿用。
 // -------------------------------
 restoreGame();
+
+// -------------------------------
+// 3D 棋盤層（2026-12-04，整款 3D 化）：動態載入 board3d.js。
+// board3d 只讀 DOM（格子／棋子／骰子面／事件遮罩）來畫 3D，不動遊戲邏輯。
+// WebGL 不可用、Three.js 載入失敗、或 3D 初始化出錯 → 保持 2D 版，遊戲照常玩。
+// -------------------------------
+(async () => {
+  try {
+    const m = await import('./board3d.js?v=1');
+    if (typeof m.webglAvailable === 'function' && !m.webglAvailable()) {
+      console.log('[3D] WebGL 不可用，維持 2D 版');
+      return;
+    }
+    const r = m.init3D();
+    if (r && r.ok) console.log('[3D] 3D 棋盤已啟動，畫質：' + r.getQuality());
+    else console.log('[3D] 3D 初始化未啟動（' + (r && r.reason) + '），維持 2D 版');
+  } catch (e) {
+    console.warn('[3D] 3D 模組載入失敗，維持 2D 版', e);
+  }
+})();

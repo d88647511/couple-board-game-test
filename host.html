@@ -66,6 +66,9 @@ h1{
 .r4.placeholder{background:linear-gradient(135deg,#333,#2a2a2a);color:rgba(255,255,255,.3);box-shadow:none;cursor:default}
 .r4.placeholder:active{transform:none}
 
+/* D1/D7 同款連線狀態橫幅（全版紅色，置頂；平時 hidden） */
+.conn-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 999999; background: #d32f2f; color: #fff; font-size: 16px; font-weight: 700; line-height: 1.5; text-align: center; padding: 12px 16px; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+
 /* BGM active state */
 .bgm-on{background:linear-gradient(135deg,#66bb6a,#43a047) !important;box-shadow:0 3px 8px rgba(67,160,71,.35) !important}
 </style>
@@ -73,6 +76,9 @@ h1{
 <body>
 
 <h1>🎤 主持人控制台</h1>
+
+<!-- D7 同款斷線橫幅（平時 hidden） -->
+<div id="connBanner" class="conn-banner" hidden role="alert"></div>
 
 <div class="host-grid">
     <!-- Row 1: 答題控制 -->
@@ -101,8 +107,8 @@ h1{
 </div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
-import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+import { initializeApp } from "./vendor/firebase-app.js";
+import { getDatabase, ref, set, onValue } from "./vendor/firebase-database.js"; // D7：onValue 用於 .info/connected 斷線橫幅
 
 const firebaseConfig = {
   apiKey: "AIzaSyBg-YvvfUNvJNDYlzyd2bA0MuWXotvz5sg",
@@ -119,9 +125,22 @@ const db = getDatabase(app);
 
 console.log("✅ Host Ready");
 
+// D7：連線狀態橫幅（與主遊戲／answer.html 同款 .info/connected 監聽＋紅色橫幅）
+var connBanner = document.getElementById("connBanner");
+function showConnBanner(msg) { if (!connBanner) return; connBanner.textContent = msg; connBanner.hidden = false; }
+function hideConnBanner() { if (!connBanner) return; connBanner.hidden = true; }
+onValue(ref(db, ".info/connected"), function (snap) { if (snap.val() === true) { hideConnBanner(); } else { showConnBanner("🔴 連線中斷"); } }, function (err) { console.warn("連線狀態監聽失敗", err); showConnBanner("🔴 連線中斷"); });
+window.addEventListener("offline", function () { showConnBanner("🔴 連線中斷"); });
+window.addEventListener("online", function () { hideConnBanner(); });
+
+// D3：改寫時間戳（學 remote/roll 的做法），取代 true→false 布林鎖存；
+// 兩次寫入之間斷網不再留下殘留 true，主遊戲重連時也不會以現值重放（只處理更大的時間戳）。
 async function sendCommand(command) {
-    await set(ref(db, "host/" + command), true);
-    await set(ref(db, "host/" + command), false);
+    try {
+        await set(ref(db, "host/" + command), Date.now());
+    } catch (e) {
+        console.warn("指令送出失敗", command, e);
+    }
 }
 
 // Row 1: 答題控制

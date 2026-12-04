@@ -185,3 +185,14 @@
     #winnerTitle{ font-size:30px; }
     #questionBox{ font-size:15px; }
 }
+
+/* ---------- 3D 版手機直式（2026-12-04）：頂欄畫質選單收窄，棋盤區留給 3D 畫布 ---------- */
+@media (max-width:640px){
+    #qualityWrap label{ display:none; }
+    #qualitySel{ font-size:12px; padding:4px 6px; max-width:78px; }
+    #camHomeBtn{ font-size:12px; padding:4px 8px; }
+    #fpsBadge{ display:none; }
+}
+@media (max-width:1024px) and (orientation:portrait){
+    body.mode-3d #boardSection{ min-height:38dvh; }
+}

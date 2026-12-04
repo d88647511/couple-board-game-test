@@ -5,11 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>💕 夫妻人生旅程</title>
 
-    <link rel="stylesheet" href="style.css?v=54">
-    <link rel="stylesheet" href="responsive.css?v=1">
+    <link rel="stylesheet" href="style.css?v=55">
+    <link rel="stylesheet" href="responsive.css?v=2">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <!-- 3D 版：Three.js 走本地 vendor（不用 CDN），board3d.js 用這個 importmap -->
+    <script type="importmap">
+    {"imports":{"three":"./vendor/three.module.js"}}
+    </script>
 </head>
 
 <body>
@@ -47,6 +51,19 @@
 
     </div>
 
+    <!-- 3D 版畫質選單（只有 3D 模式成功啟動才顯示，2D 退回時保持隱藏） -->
+    <div id="qualityWrap" hidden>
+        <label for="qualitySel">畫質</label>
+        <select id="qualitySel">
+            <option value="auto" selected>自動</option>
+            <option value="high">高</option>
+            <option value="medium">中</option>
+            <option value="low">低</option>
+        </select>
+        <button type="button" id="camHomeBtn" title="回到全景">全景</button>
+        <span id="fpsBadge">-- FPS</span>
+    </div>
+
 </header>
 
 <main>
@@ -54,6 +71,10 @@
 <section id="boardSection">
 
 <div id="boardViewport">
+
+<!-- 3D 棋盤畫布（2026-12-04）：WebGL 可用時由 board3d.js 渲染，取代 2D 棋盤視覺；
+     WebGL 不可用時保持隱藏，2D 版照常玩 -->
+<div id="board3d" aria-hidden="true"></div>
 
 <div id="boardContainer">
 
@@ -635,6 +656,6 @@ value="第五隊">
     setTimeout(function () { if (!window.__cbgtReady) show(); }, 6000);
 })();
 </script>
-<script type="module" src="script.js?v=59"></script>
+<script type="module" src="script.js?v=60"></script>
 </body>
 </html>

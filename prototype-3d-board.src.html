@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夫妻人生旅程 · 3D 原型</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:#fdf3f6}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  .topbar{position:absolute;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:10px 14px;background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,240,246,.82));
+    border-bottom:1px solid rgba(216,76,141,.25);backdrop-filter:blur(6px)}
+  .topbar h1{margin:0;font-size:18px;color:#d84c8d;letter-spacing:2px;white-space:nowrap}
+  .topbar .sub{font-size:12px;color:#8a5a6e;white-space:nowrap}
+  .topbar button,.topbar select{border:1px solid #e8a8c4;background:#fff;color:#a03a68;border-radius:999px;
+    padding:8px 14px;font-size:14px;cursor:pointer}
+  .topbar button.primary{background:#d84c8d;color:#fff;border-color:#d84c8d;font-weight:700}
+  .topbar button:disabled{opacity:.45;cursor:default}
+  .panel{position:absolute;left:12px;bottom:12px;z-index:10;max-width:360px;background:rgba(255,255,255,.9);
+    border:1px solid rgba(216,76,141,.25);border-radius:14px;padding:12px 14px;color:#5b3345;font-size:14px;line-height:1.6}
+  .panel b{color:#d84c8d}
+  .panel .row{display:flex;justify-content:space-between;gap:12px}
+  .perf{position:absolute;right:12px;bottom:12px;z-index:10;background:rgba(60,30,45,.82);color:#ffe9f2;
+    border-radius:10px;padding:8px 12px;font:12px/1.7 ui-monospace,Menlo,monospace;white-space:pre}
+  .toast{position:absolute;left:50%;top:76px;transform:translateX(-50%);z-index:11;background:rgba(255,248,220,.96);
+    border:1px solid #e8c86a;color:#7a5a2a;border-radius:999px;padding:10px 20px;font-size:16px;font-weight:700;
+    box-shadow:0 6px 24px rgba(180,130,40,.25);opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:1}
+  .hint{position:absolute;right:12px;top:64px;z-index:10;font-size:12px;color:#8a5a6e;background:rgba(255,255,255,.75);
+    padding:6px 10px;border-radius:999px}
+  @media (max-width:640px){.panel{max-width:calc(100vw - 24px);font-size:13px}.perf{display:none}.hint{display:none}}
+</style>
+<script>const BOARD_IMG_DATA_URI = "__BOARD_DATA_URI__";</script>
+<script type="importmap">
+{"imports":{
+  "three":"__THREE_DATA_URI__"
+}}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div class="topbar">
+  <h1>夫妻人生旅程</h1><span class="sub">3D 原型 · 真棋盤 + PBR 骰子 + 神格發光（線上版未動）</span>
+  <button id="rollBtn" class="primary">🎲 擲骰子</button>
+  <button id="godBtn">神格發光：開</button>
+  <button id="camBtn">視角重置</button>
+  <select id="scaleSel" title="渲染解析度（內部渲染再放大，就是前面說的取巧做法）">
+    <option value="0.5">渲染 0.5x（最省）</option>
+    <option value="0.75" selected>渲染 0.75x</option>
+    <option value="1">渲染 1.0x</option>
+  </select>
+</div>
+<div class="hint">拖曳旋轉 · 滾輪縮放 · 鏡頭會跟著人偶走</div>
+<div class="toast" id="toast"></div>
+<div class="panel" id="panel">
+  <div class="row"><span>目前隊伍</span><b id="teamNow">第一隊</b></div>
+  <div class="row"><span>位置</span><b id="posNow">START</b></div>
+  <div class="row"><span>骰子</span><b id="diceNow">—</b></div>
+  <div id="tileInfo">按「擲骰子」，人偶會一步一步走到格子上。踩到金色神格會發光、撒金粉。</div>
+</div>
+<div class="perf" id="perf">FPS — · draw — · tri —</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ---- 真實格子資料：與正式版同一組（正式版 board-img-data.js 的 BOARD_IMG_PTS） ---- */
+const FALLBACK_PTS = [{"x":550,"y":519,"rot":-34.1},{"x":838,"y":379,"rot":-20},{"x":1001,"y":355,"rot":-4.9},{"x":1255,"y":343,"rot":0.1},{"x":1394,"y":356,"rot":10.6},{"x":1644,"y":416,"rot":15.4},{"x":1764,"y":460,"rot":30},{"x":1985,"y":613,"rot":45.7},{"x":2040,"y":715,"rot":76.9},{"x":2062,"y":943,"rot":111.6},{"x":1865,"y":1158,"rot":138.9},{"x":1721,"y":1240,"rot":159},{"x":1414,"y":1331,"rot":169.5},{"x":1224,"y":1332,"rot":-176.3},{"x":898,"y":1298,"rot":-171.3},{"x":768,"y":1262,"rot":-155.9},{"x":511,"y":1125,"rot":-146.6},{"x":415,"y":1029,"rot":-117.6},{"x":346,"y":810,"rot":-97.3},{"x":372,"y":695,"rot":-55},{"x":631,"y":742,"rot":-67.1},{"x":857,"y":567,"rot":-25.8},{"x":1074,"y":513,"rot":-2.3},{"x":1476,"y":553,"rot":10.6},{"x":1656,"y":636,"rot":41},{"x":1798,"y":824,"rot":99.1},{"x":1589,"y":1054,"rot":146.2},{"x":1339,"y":1123,"rot":176.6},{"x":912,"y":1094,"rot":-168.4},{"x":698,"y":992,"rot":-129.5},{"x":1200,"y":825,"rot":0}];
+const PTS = (typeof BOARD_IMG_PTS !== 'undefined' && BOARD_IMG_PTS.length === 31) ? BOARD_IMG_PTS : FALLBACK_PTS;
+const NAMES = ["START","甜蜜回憶","初次相遇","第一次約會","珍貴回憶","遇見神","隨機事件","驚喜時刻","彼此了解","生活觀察","溝通練習","婚姻試煉","攜手同行","金錢觀念","隨機事件","遇見神","珍惜彼此","旅行冒險","共同目標","婚姻試煉","未來計畫","家庭夢想","隨機事件","遇見神","婚姻試煉","永恆回憶","婚姻試煉","遇見神","婚姻試煉","遇見神","LOVE 終點"];
+const TYPES = ["start","memory","memory","memory","memory","god","event","gift","love","fun","love","trial","love","love","event","god","gift","memory","love","trial","love","love","event","god","trial","memory","trial","god","trial","god","goal"];
+const QUESTIONS = {1:"第一次約會的地點是？",2:"你們第一次認識的時間或場合是什麼？",3:"第一次約會做了什麼事情？",4:"交往後印象最深刻的一次旅行是哪一次？",7:"老公最想收到的生日禮物是什麼（除了耶穌）？",8:"老婆最喜歡的一件事情或興趣是什麼？",9:"老公的體重是多少？",10:"你覺得維持婚姻最重要的是什麼？",12:"你最欣賞另一半的一個特質是什麼？",13:"你們理想中的家庭財務規劃是什麼？",16:"老婆最想收到的生日禮物是什麼（除了耶穌）？",17:"最想一起去完成的一趟旅行是哪裡？",18:"你們未來最想一起完成的一件事情是什麼？",20:"要在台灣的哪個城市退休？",21:"你認為給孩子最好的禮物是什麼（除了耶穌）？",25:"一人用一句話形容另一半，另一半猜猜自己被形容的是什麼。"};
+const GOD_Q = ["分享一件你覺得神帶領你們相遇的事情","分享另一半身上一個讓你感受到神愛的地方","回想婚姻旅程中一件值得感恩的事情","請為另一半祝福禱告一句話","一起說出對未來家庭的祝福與盼望"];
+const toWorld = p => ({ x:(p.x-1200)/100, z:(p.y-825)/100, rot:p.rot||0 });
+
+/* ---- 渲染器：烘焙光影在貼圖裡，現場只留一盞暖陽 + 半球光，陰影 1024 ---- */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+let renderScale = 0.75;
+function applySize(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * renderScale);
+  renderer.setSize(w, h);
+}
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * renderScale);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xfdf3f6);
+scene.fog = new THREE.Fog(0xfdf3f6, 30, 58);
+const camera = new THREE.PerspectiveCamera(42, innerWidth/innerHeight, 0.1, 120);
+const CAM_HOME = new THREE.Vector3(0, 17.5, 15.5);
+/* 自製輕量軌道鏡頭（取代 OrbitControls，不再依賴 addons）：拖曳旋轉、滾輪縮放 */
+const orbit = { theta: 0, phi: 0.695, radius: 22.8, tTheta: 0, tPhi: 0.695, tRadius: 22.8 };
+const orbitTarget = new THREE.Vector3(0, 0, 0.8);
+function updateCamera(){
+  orbit.theta += (orbit.tTheta - orbit.theta) * 0.12;
+  orbit.phi += (orbit.tPhi - orbit.phi) * 0.12;
+  orbit.radius += (orbit.tRadius - orbit.radius) * 0.12;
+  const sp = Math.sin(orbit.phi), cp = Math.cos(orbit.phi);
+  camera.position.set(
+    orbitTarget.x + orbit.radius * sp * Math.sin(orbit.theta),
+    orbitTarget.y + orbit.radius * cp,
+    orbitTarget.z + orbit.radius * sp * Math.cos(orbit.theta));
+  camera.lookAt(orbitTarget);
+}
+camera.position.copy(CAM_HOME);
+let dragging = false, lastX = 0, lastY = 0;
+renderer.domElement.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+addEventListener('pointermove', e => {
+  if (!dragging) return;
+  orbit.tTheta -= (e.clientX - lastX) * 0.005;
+  orbit.tPhi = THREE.MathUtils.clamp(orbit.tPhi - (e.clientY - lastY) * 0.004, 0.35, 1.15);
+  lastX = e.clientX; lastY = e.clientY;
+});
+addEventListener('pointerup', () => { dragging = false; });
+renderer.domElement.addEventListener('wheel', e => {
+  orbit.tRadius = THREE.MathUtils.clamp(orbit.tRadius * Math.exp(e.deltaY * 0.001), 8, 34);
+}, { passive: true });
+
+scene.add(new THREE.HemisphereLight(0xfff0f5, 0xe8dcc8, 0.95));
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.7);
+sun.position.set(7, 13, 5); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -15; sun.shadow.camera.right = 15;
+sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -15;
+sun.shadow.camera.far = 40; sun.shadow.bias = -0.0006;
+scene.add(sun);
+
+/* ---- 棋盤：正式版水彩圖當貼圖（光影已烘焙在圖裡），失敗時用程式畫的備用底 ---- */
+function fallbackBoardTexture(){
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 560;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0,0,0,560);
+  grad.addColorStop(0,'#fdeef3'); grad.addColorStop(1,'#f6e3c8');
+  g.fillStyle = grad; g.fillRect(0,0,1024,560);
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  PTS.forEach(p=>{ g.beginPath(); g.ellipse(p.x/2400*1024, p.y/1650*560, 42, 30, 0, 0, Math.PI*2); g.fill(); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+let boardTex;
+try {
+  if (typeof BOARD_IMG_DATA_URI === 'string' && BOARD_IMG_DATA_URI.startsWith('data:image')) {
+    const img = new Image();
+    boardTex = new THREE.Texture(img);
+    img.onload = ()=>{ boardTex.needsUpdate = true; };
+    img.src = BOARD_IMG_DATA_URI;
+    boardTex.colorSpace = THREE.SRGBColorSpace;
+  } else boardTex = fallbackBoardTexture();
+} catch(e){ boardTex = fallbackBoardTexture(); }
+boardTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(34, 22),
+  new THREE.MeshStandardMaterial({ color:0xf3e2d3, roughness:1 })
+);
+ground.rotation.x = -Math.PI/2; ground.position.y = -0.14; ground.receiveShadow = true;
+scene.add(ground);
+const board = new THREE.Mesh(
+  new THREE.PlaneGeometry(24, 13.19),
+  new THREE.MeshStandardMaterial({ map:boardTex, roughness:0.92, metalness:0 })
+);
+board.rotation.x = -Math.PI/2; board.position.y = -0.05; board.receiveShadow = true;
+scene.add(board);
+
+/* ---- 格子：扁橢圓鵝卵石，神格是金屬 PBR（環境反射代替真光追），試煉格是深色 ---- */
+function labelTexture(num, name, gold){
+  const c = document.createElement('canvas'); c.width = 256; c.height = 112;
+  const g = c.getContext('2d');
+  g.clearRect(0,0,256,112);
+  // 數字金邊小牌（D17 的做法）
+  g.fillStyle = 'rgba(255,252,240,.92)';
+  g.strokeStyle = gold ? '#c9963a' : '#d8a0b8'; g.lineWidth = 3;
+  roundRect(g, 96, 2, 64, 30, 15); g.fill(); g.stroke();
+  g.fillStyle = gold ? '#8a6a1a' : '#6d3a4e';
+  g.font = 'bold 20px "PingFang TC","Microsoft JhengHei",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(String(num), 128, 18);
+  // 名字：深莓紅 + 柔和白暈
+  g.font = 'bold 26px "PingFang TC","Microsoft JhengHei",sans-serif';
+  g.shadowColor = 'rgba(255,255,255,.9)'; g.shadowBlur = 8;
+  g.fillStyle = '#6d3a4e';
+  g.fillText(name, 128, 68);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function roundRect(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+function glowTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64,64,4,64,64,62);
+  grad.addColorStop(0,'rgba(255,214,90,.95)'); grad.addColorStop(0.45,'rgba(255,190,60,.45)'); grad.addColorStop(1,'rgba(255,190,60,0)');
+  g.fillStyle = grad; g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+}
+const glowTex = glowTexture();
+const tileGeo = new THREE.SphereGeometry(0.88, 28, 18);
+const tileMats = {
+  cream: new THREE.MeshStandardMaterial({ color:0xf7ead0, roughness:0.85 }),
+  memory: new THREE.MeshStandardMaterial({ color:0xf3ddE6, roughness:0.85 }),
+  god: new THREE.MeshStandardMaterial({ color:0xffd24d, roughness:0.22, metalness:0.9, emissive:0x664400, emissiveIntensity:0.35 }),
+  trial: new THREE.MeshStandardMaterial({ color:0x3a4356, roughness:0.5, metalness:0.35 }),
+  event: new THREE.MeshStandardMaterial({ color:0xe9defc, roughness:0.85 }),
+  gift: new THREE.MeshStandardMaterial({ color:0xffe9a8, roughness:0.8 }),
+  love: new THREE.MeshStandardMaterial({ color:0xffc9de, roughness:0.85 }),
+  fun: new THREE.MeshStandardMaterial({ color:0xffd9c2, roughness:0.85 }),
+  start: new THREE.MeshStandardMaterial({ color:0xff9ecf, roughness:0.7 }),
+  goal: new THREE.MeshStandardMaterial({ color:0xff5fa8, roughness:0.6, emissive:0x881144, emissiveIntensity:0.25 }),
+};
+
+const godGlows = [];
+const tileMeshes = [];
+PTS.forEach((p, i) => {
+  const w = toWorld(p);
+  const type = TYPES[i];
+  const matKey = type === 'god' ? 'god' : type === 'trial' ? 'trial' : type === 'event' ? 'event'
+    : type === 'gift' ? 'gift' : type === 'love' ? 'love' : type === 'fun' ? 'fun'
+    : type === 'memory' ? 'memory' : type === 'start' ? 'start' : type === 'goal' ? 'goal' : 'cream';
+  const m = new THREE.Mesh(tileGeo, tileMats[matKey]);
+  const big = (i === 0 || i === 30);
+  m.scale.set(big ? 1.35 : 1.06, 0.26, big ? 1.05 : 0.78);
+  m.position.set(w.x, 0.02, w.z);
+  m.rotation.y = -w.rot * Math.PI / 180;
+  m.castShadow = false; m.receiveShadow = true;
+  scene.add(m); tileMeshes.push(m);
+  // 標籤：金邊數字牌 + 名字，做成永遠面向鏡頭的 sprite，電視上也看得清
+  if (i > 0 && i < 30) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: labelTexture(i, NAMES[i], type === 'god'), transparent: true, depthWrite: false }));
+    sp.scale.set(1.9, 0.83, 1); sp.position.set(w.x, 0.62, w.z);
+    scene.add(sp);
+  }
+  // 神格發光暈：加色混合的金色光暈，會呼吸
+  if (type === 'god') {
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.set(2.6, 2.6, 1); glow.position.set(w.x, 0.35, w.z);
+    scene.add(glow); godGlows.push(glow);
+  }
+});
+// LOVE 終點愛心：扁愛心牌
+{
+  const w = toWorld(PTS[30]);
+  const heart = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: labelTexture('♥', 'LOVE 終點', true), transparent: true, depthWrite: false }));
+  heart.scale.set(2.4, 1.05, 1); heart.position.set(w.x, 0.9, w.z); scene.add(heart);
+}
+
+/* ---- 人偶：兩隊夫妻（男藍 + 女粉），小金圈只留在當前隊 ---- */
+function makeFigure(shirt, skin = 0xffd9b8){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.42, 6, 12),
+    new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.6 }));
+  body.position.y = 0.48; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 18, 14),
+    new THREE.MeshStandardMaterial({ color: skin, roughness: 0.55 }));
+  head.position.y = 0.92; head.castShadow = true; g.add(head);
+  return g;
+}
+function makeCouple(ringColor){
+  const g = new THREE.Group();
+  const man = makeFigure(0x5b8dd9); man.position.x = -0.24; g.add(man);
+  const woman = makeFigure(0xff7eb0); woman.position.x = 0.24; g.add(woman);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.62, 0.07, 28),
+    new THREE.MeshStandardMaterial({ color: ringColor, roughness: 0.5 }));
+  base.position.y = 0.04; base.receiveShadow = true; g.add(base);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40),
+    new THREE.MeshBasicMaterial({ color: 0xd4a017, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }));
+  ring.rotation.x = -Math.PI/2; ring.position.y = 0.09; g.add(ring);
+  g.userData.ring = ring;
+  return g;
+}
+const teams = [
+  { name:'第一隊', color:0xff7eb0, pos:0, pawn:makeCouple(0xff9ecf) },
+  { name:'第二隊', color:0x7fb8ff, pos:0, pawn:makeCouple(0x8ecbff) },
+];
+teams.forEach((t, i) => {
+  const w = toWorld(PTS[0]);
+  t.pawn.position.set(w.x + (i === 0 ? -0.7 : 0.7), 0, w.z + (i === 0 ? 0.4 : -0.4));
+  scene.add(t.pawn);
+});
+let currentTeam = 0;
+function updateRings(){
+  teams.forEach((t, i) => { t.pawn.userData.ring.visible = (i === currentTeam); });
+}
+updateRings();
+
+/* ---- 骰子：真 3D 立方體，六面點數用 canvas 畫，PBR 白底粉點 ---- */
+function pipTexture(n){
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fffdf8'; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#f2b8cc'; g.lineWidth = 6; g.strokeRect(4, 4, 120, 120);
+  const pts = { 1:[[64,64]], 2:[[38,38],[90,90]], 3:[[36,36],[64,64],[92,92]],
+    4:[[38,38],[90,38],[38,90],[90,90]], 5:[[36,36],[92,36],[64,64],[36,92],[92,92]],
+    6:[[38,32],[90,32],[38,64],[90,64],[38,96],[90,96]] }[n];
+  g.fillStyle = '#d84c8d';
+  pts.forEach(([x,y]) => { g.beginPath(); g.arc(x, y, 12, 0, Math.PI*2); g.fill(); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// 材質順序 [+x,-x,+y,-y,+z,-z] = [3,4,1,6,2,5]，對面相加都是 7
+const diceMats = [3,4,1,6,2,5].map(n => new THREE.MeshStandardMaterial({
+  map: pipTexture(n), roughness: 0.28, metalness: 0.05 }));
+const dice = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), diceMats);
+dice.castShadow = true;
+dice.position.set(0, 1.2, 3.2);
+scene.add(dice);
+const DICE_EULER = {
+  1:[0,0,0], 6:[Math.PI,0,0], 2:[-Math.PI/2,0,0],
+  5:[Math.PI/2,0,0], 3:[0,0,Math.PI/2], 4:[0,0,-Math.PI/2],
+};
+
+/* ---- 發光：金色用加色光暈 sprite + emissive 呈現，不用 Bloom 後製 ---- */
+
+/* ---- 神格特效：光柱 + 上升金粉 ---- */
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 7, 24, 1, true), beamMat);
+beam.visible = false; scene.add(beam);
+const P_COUNT = 70;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(P_COUNT * 3);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
+  color: 0xffd76a, size: 0.16, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false }));
+particles.visible = false; scene.add(particles);
+let particleT = -1, beamT = -1;
+function burstGod(pos){
+  beam.position.set(pos.x, 3.5, pos.z); beam.visible = true; beamT = 0;
+  for (let i = 0; i < P_COUNT; i++){
+    pPos[i*3] = pos.x + (Math.random()-0.5)*1.6;
+    pPos[i*3+1] = 0.3 + Math.random()*0.5;
+    pPos[i*3+2] = pos.z + (Math.random()-0.5)*1.6;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+  particles.visible = true; particles.material.opacity = 1; particleT = 0;
+}
+
+/* ---- 遊戲流程：擲骰 → 骰子翻滾定格 → 人偶一步步跳過去 → 落格效果 → 自動換隊 ---- */
+const $ = id => document.getElementById(id);
+const toastEl = $('toast');
+let toastTimer = null;
+function toast(msg, ms = 2600){
+  toastEl.textContent = msg; toastEl.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>toastEl.classList.remove('show'), ms);
+}
+const followTarget = new THREE.Vector3(0, 0, 0.8);
+let rolling = false;
+const clock = new THREE.Clock();
+const tweens = [];
+function tween(dur, onUpdate, onDone, ease){
+  tweens.push({ t:0, dur, onUpdate, onDone, ease: ease || (x => x<.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2) });
+}
+function stepTweens(dt){
+  for (let i = tweens.length-1; i >= 0; i--){
+    const tw = tweens[i]; tw.t += dt;
+    const k = Math.min(1, tw.t / tw.dur);
+    tw.onUpdate(tw.ease(k), k);
+    if (k >= 1){ tweens.splice(i, 1); tw.onDone && tw.onDone(); }
+  }
+}
+function rollDice(){
+  if (rolling) return;
+  rolling = true; $('rollBtn').disabled = true;
+  const result = 1 + Math.floor(Math.random()*6);
+  const team = teams[currentTeam];
+  const startPos = dice.position.clone();
+  const startQ = dice.quaternion.clone();
+  const e = DICE_EULER[result];
+  const targetQ = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(e[0], e[1] + Math.PI*4, e[2]));
+  const land = toWorld(PTS[team.pos]);
+  const landPos = new THREE.Vector3(land.x, 0.55, land.z + 1.6);
+  $('diceNow').textContent = '翻滾中…';
+  tween(1.15, (k)=>{
+    dice.position.lerpVectors(startPos, landPos, k);
+    dice.position.y = THREE.MathUtils.lerp(startPos.y, landPos.y, k) + Math.sin(k*Math.PI)*1.6;
+    dice.quaternion.slerpQuaternions(startQ, targetQ, k);
+  }, ()=>{
+    $('diceNow').textContent = result + ' 點';
+    movePawn(team, result);
+  });
+}
+function movePawn(team, steps){
+  let idx = team.pos;
+  const stepOne = ()=>{
+    if (steps <= 0){ landOn(team); return; }
+    steps--;
+    const from = toWorld(PTS[idx]); idx = Math.min(30, idx+1);
+    const to = toWorld(PTS[idx]);
+    const fromV = team.pawn.position.clone();
+    const toV = new THREE.Vector3(to.x, 0, to.z);
+    team.pos = idx;
+    tween(0.42, (k)=>{
+      team.pawn.position.lerpVectors(fromV, toV, k);
+      team.pawn.position.y = Math.sin(k*Math.PI)*0.45;
+    }, stepOne);
+  };
+  stepOne();
+}
+function landOn(team){
+  const i = team.pos, type = TYPES[i], w = toWorld(PTS[i]);
+  followTarget.set(w.x, 0, w.z);
+  $('posNow').textContent = i + ' · ' + NAMES[i];
+  let info = '';
+  if (type === 'god'){
+    const q = GOD_Q[Math.floor(Math.random()*GOD_Q.length)];
+    burstGod(w); toast('遇見神 · ' + NAMES[i]);
+    info = '金色神格發光了：' + q;
+  } else if (type === 'trial'){
+    toast('婚姻試煉 · 一起面對', 2200);
+    info = '黑色試煉格：兩人一起完成一個小挑戰，再繼續走。';
+  } else if (type === 'event'){
+    info = '隨機事件格：問號，踩到才知道是好事還是壞事（正式版有 6 個夫妻小孩事件）。';
+    toast('隨機事件 ？', 2000);
+  } else if (type === 'goal'){
+    toast('LOVE 終點 · 到了！', 3200);
+    info = '走到 LOVE 終點了，正式版會在這裡結算、選出冠軍。';
+  } else if (QUESTIONS[i]){
+    info = '題目：' + QUESTIONS[i];
+  } else {
+    info = NAMES[i] + '：這一格在正式版有固定題目。';
+  }
+  $('tileInfo').textContent = info;
+  setTimeout(()=>{
+    if (team.pos >= 30){ rolling = false; $('rollBtn').disabled = false; return; }
+    currentTeam = (currentTeam + 1) % teams.length;
+    updateRings();
+    $('teamNow').textContent = teams[currentTeam].name;
+    $('posNow').textContent = teams[currentTeam].pos + ' · ' + NAMES[teams[currentTeam].pos];
+    rolling = false; $('rollBtn').disabled = false;
+  }, 1500);
+}
+
+$('rollBtn').addEventListener('click', rollDice);
+$('godBtn').addEventListener('click', (e)=>{
+  const on = godGlows[0].visible === false;
+  godGlows.forEach(g => g.visible = on);
+  e.target.textContent = '神格發光：' + (on ? '開' : '關');
+});
+$('camBtn').addEventListener('click', ()=>{
+  orbit.tTheta = 0; orbit.tPhi = 0.695; orbit.tRadius = 22.8;
+  orbitTarget.set(0, 0, 0.8);
+  followTarget.set(0, 0, 0.8);
+});
+$('scaleSel').addEventListener('change', (e)=>{
+  renderScale = parseFloat(e.target.value); applySize();
+});
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); applySize();
+});
+
+/* ---- 主迴圈：神格呼吸光、光柱金粉、人偶待機微動、FPS ---- */
+let frames = 0, fpsLast = performance.now();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  stepTweens(dt);
+  // 神格呼吸
+  godGlows.forEach((g, i)=>{
+    if (!g.visible) return;
+    const s = 2.5 + Math.sin(t*2 + i*1.3)*0.35;
+    g.scale.set(s, s, 1);
+    g.material.opacity = 0.42 + Math.sin(t*2 + i*1.3)*0.14;
+  });
+  // 光柱淡出
+  if (beamT >= 0){
+    beamT += dt;
+    beamMat.opacity = Math.max(0, 0.55 - beamT*0.4);
+    beam.rotation.y += dt*0.8;
+    if (beamT > 1.4){ beam.visible = false; beamT = -1; }
+  }
+  // 金粉上升淡出
+  if (particleT >= 0){
+    particleT += dt;
+    for (let i = 0; i < P_COUNT; i++){
+      pPos[i*3+1] += dt * (0.9 + (i%5)*0.12);
+      pPos[i*3] += Math.sin(t*3 + i)*dt*0.25;
+    }
+    pGeo.attributes.position.needsUpdate = true;
+    particles.material.opacity = Math.max(0, 1 - particleT*0.8);
+    if (particleT > 1.25){ particles.visible = false; particleT = -1; }
+  }
+  // 人偶待機微動 + 鏡頭跟隨
+  teams.forEach((tm, i)=>{
+    if (i !== currentTeam) return;
+    tm.pawn.position.y = Math.sin(t*2.2)*0.03;
+  });
+  orbitTarget.lerp(followTarget, 0.045);
+  updateCamera();
+  renderer.render(scene, camera);
+  // FPS：用真實時間算（之前用 capped 的 dt 會在慢機器上灌水）
+  frames++;
+  const nowR = performance.now();
+  if (nowR - fpsLast >= 500){
+    const info = renderer.info.render;
+    $('perf').textContent =
+      'FPS ' + Math.round(frames*1000/(nowR-fpsLast)) +
+      ' · draw ' + info.calls +
+      ' · tri ' + (info.triangles/1000).toFixed(0) + 'k' +
+      '\n渲染 ' + renderScale + 'x · 無後製 Bloom（光暈用加色 sprite）';
+    frames = 0; fpsLast = nowR;
+  }
+}
+animate();
+</script>
+</body>
+</html>
