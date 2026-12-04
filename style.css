@@ -3467,10 +3467,10 @@ opacity:.85;
     box-shadow:none;
     filter:drop-shadow(0 12px 14px rgba(190,50,110,.35));
 }
-/* 淡淡的虛線小徑：只留一條細細的圓點線導引路線，不搶眼（牆面與路面都藏起來） */
+/* 虛線小徑已拿掉（2026-12-04）：白點不好看，鵝卵石本身就是路，不需要額外導引線 */
 #roadLayer{display:block;}
 #roadLayer .road-wall{display:none;}
-#roadLayer .road-surface{display:block;stroke:rgba(255,255,255,.6);stroke-width:6px;stroke-dasharray:1 16;stroke-linecap:round;}
+#roadLayer .road-surface{display:none;}
 .space.active{
     box-shadow:
         0 0 0 3px rgba(255,215,0,.9),
@@ -3550,9 +3550,7 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
 .space.active{
     box-shadow:none;
 }
-/* B1：所在格金圈改用 ::after（不受 .space 的 box-shadow:none!important 影響） */
-.space.active::after{content:"";position:absolute;inset:-10px;border-radius:inherit;border:3px solid rgba(255,215,0,.95);box-shadow:0 0 28px rgba(255,200,60,.9);pointer-events:none;z-index:5;}
-/* 所在格的光圈已改到人偶身上（.piece-ring，跟著人偶走、45° 視角呈橢圓），格子本身不再畫圈 */
+/* 大金圈已拿掉（2026-12-04）：所在格不再畫圈，只留人偶身上的小金圈 .piece-ring */
 /* 數字與名稱去掉白底小 pill，直接印在棋盤圖上（像設計圖那樣） */
 .space-num{
     background:transparent !important;
