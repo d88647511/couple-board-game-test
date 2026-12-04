@@ -572,14 +572,18 @@ const ICON_DEFS=`<svg id="iconDefs" width="0" height="0" style="position:absolut
 <radialGradient id="washCoral" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe3d4" stop-opacity=".55"/><stop offset="1" stop-color="#ffe3d4" stop-opacity="0"/></radialGradient>
 <radialGradient id="washGold" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff4c9" stop-opacity=".55"/><stop offset="1" stop-color="#fff4c9" stop-opacity="0"/></radialGradient>
 <radialGradient id="washLav" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#eee2ff" stop-opacity=".6"/><stop offset="1" stop-color="#eee2ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="wgTealR" cx="50%" cy="42%" r="65%"><stop offset="0" stop-color="#d9f5ee"/><stop offset="1" stop-color="#4db8a4"/></radialGradient>
+<radialGradient id="washTeal" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#d2f2e9" stop-opacity=".6"/><stop offset="1" stop-color="#d2f2e9" stop-opacity="0"/></radialGradient>
 </defs></svg>`;
 
 // -------------------------------
 // 分類圖示（水彩風）：19 格一般題按主題共用一套，分類一眼看得出
-// memory 回憶＝單心＋淡暈、love 愛＝雙心、gift 禮物＝禮物盒、fun 趣味＝星星
+// memory 回憶＝薄荷綠單心＋淡暈（D16：原粉紅單心與 love 雙心太像，改薄荷綠區隔）、
+// love 愛＝粉紅雙心、gift 禮物＝禮物盒、fun 趣味＝星星
 // 遇見神／婚姻試煉維持原有專屬圖示
 // -------------------------------
 const ICON_MEMORY=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washRose)"/><path d="${ICON_HEART}" fill="url(#wgRoseR)" stroke="rgba(216,78,134,.22)" stroke-width="1"/><path d="M15 14 C17.5 11.5 21 10.8 23.5 12.2" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".8"/></svg>`;
+const ICON_MEMORY_TEAL=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(60,120,110,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washTeal)"/><path d="${ICON_HEART}" fill="url(#wgTealR)" stroke="rgba(60,150,135,.25)" stroke-width="1"/><path d="M15 14 C17.5 11.5 21 10.8 23.5 12.2" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".8"/></svg>`;
 const ICON_LOVE=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washRose)"/><g transform="translate(1 3) scale(.6)"><path d="${ICON_HEART}" fill="#ff9878" opacity=".9"/></g><g transform="translate(15 12) scale(.6)"><path d="${ICON_HEART}" fill="url(#wgRoseR)"/></g></svg>`;
 const ICON_GIFT=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washGold)"/><rect x="12" y="22" width="24" height="18" rx="3" fill="url(#wgGoldR)" stroke="rgba(180,130,40,.28)" stroke-width="1"/><rect x="10" y="17" width="28" height="7" rx="2.5" fill="#ffcf5e" stroke="rgba(180,130,40,.28)" stroke-width="1"/><rect x="21.5" y="17" width="5" height="23" fill="#f2568f" opacity=".9"/><ellipse cx="19" cy="14" rx="5" ry="3.5" fill="#f2568f" transform="rotate(-25 19 14)"/><ellipse cx="29" cy="14" rx="5" ry="3.5" fill="#f2568f" transform="rotate(25 29 14)"/><circle cx="24" cy="16" r="2.5" fill="#d84c8d"/></svg>`;
 const ICON_FUN=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washCoral)"/><path d="M24 10 L27.5 19.1 L37.3 19.7 L29.7 24 L32.2 35.3 L24 30 L15.8 35.3 L18.3 24 L10.7 19.7 L20.5 19.1 Z" fill="url(#wgCoralR)" stroke="rgba(220,110,60,.28)" stroke-width="1"/><circle cx="38" cy="12" r="1.8" fill="#ffb066"/><circle cx="10" cy="16" r="1.5" fill="#ffb066"/></svg>`;
@@ -589,11 +593,11 @@ const SPACE_ICONS={
 
 1:ICON_MEMORY,
 
-2:ICON_MEMORY,
+2:ICON_MEMORY_TEAL,
 
-3:ICON_MEMORY,
+3:ICON_MEMORY_TEAL,
 
-4:ICON_MEMORY,
+4:ICON_MEMORY_TEAL,
 
 5:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(180,140,60,.15)"/>
 <ellipse cx="24" cy="14" rx="6" ry="2.8" fill="#fff8e0" opacity=".6"/>
@@ -651,7 +655,7 @@ const SPACE_ICONS={
 
 16:ICON_GIFT,
 
-17:ICON_MEMORY,
+17:ICON_MEMORY_TEAL,
 
 18:ICON_LOVE,
 
@@ -698,7 +702,7 @@ const SPACE_ICONS={
 <path d="M12 18 Q14 15 16 18" stroke="#9ca3af" stroke-width="1" fill="none" opacity=".4"/>
 <path d="M30 14 Q32 11 34 14" stroke="#9ca3af" stroke-width="1" fill="none" opacity=".4"/></svg>`,
 
-25:ICON_MEMORY,
+25:ICON_MEMORY_TEAL,
 
 26:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43.5" rx="13" ry="3" fill="rgba(50,55,65,.18)"/>
 <circle cx="17" cy="24" r="7.5" fill="#6b7280" stroke="rgba(75,85,99,.5)" stroke-width="1.5"/>
