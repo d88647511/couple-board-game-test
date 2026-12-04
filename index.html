@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>💕 夫妻人生旅程</title>
 
-    <link rel="stylesheet" href="style.css?v=52">
+    <link rel="stylesheet" href="style.css?v=53">
     <link rel="stylesheet" href="responsive.css?v=1">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -454,6 +454,20 @@ value="第五隊">
     </div>
 
 </div>
+<!-- =========================
+     隨機事件彈窗（踩到事件格時顯示，按「知道了」後效果自動執行）
+========================= -->
+<div id="eventOverlay">
+    <div id="eventCard">
+        <h2>🎲 隨機事件</h2>
+        <div id="eventTitle">事件標題</div>
+        <div id="eventText">事件內容</div>
+        <div id="eventEffect">效果說明</div>
+        <div class="questionButtonArea">
+            <button type="button" id="eventCloseBtn">知道了</button>
+        </div>
+    </div>
+</div>
 <!-- 開場提示（C8）：開場全景期間顯示，點一下跳過 -->
 <div id="introHint">即將開始…（點一下跳過）</div>
 
@@ -621,6 +635,6 @@ value="第五隊">
     setTimeout(function () { if (!window.__cbgtReady) show(); }, 6000);
 })();
 </script>
-<script type="module" src="script.js?v=56"></script>
+<script type="module" src="script.js?v=57"></script>
 </body>
 </html>

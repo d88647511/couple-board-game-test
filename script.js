@@ -272,7 +272,7 @@ const spaceDefs = [
     {index:3,  name:"第一次約會", type:"memory",  question:"第一次約會做了什麼事情？"},
     {index:4,  name:"珍貴回憶",  type:"memory",  question:"交往後印象最深刻的一次旅行是哪一次？"},
     {index:5,  name:"遇見神",    type:"god",     blessing:true},
-    {index:6,  name:"甜蜜約會",  type:"love",    question:"如果今晚可以約會，你最想去哪裡？"},
+    {index:6,  name:"隨機事件",  type:"event"},
     {index:7,  name:"驚喜時刻",  type:"gift",    question:"老公最想收到的生日禮物是什麼（除了耶穌）？"},
     {index:8,  name:"彼此了解",  type:"love",    question:"老婆最喜歡的一件事情或興趣是什麼？"},
     {index:9,  name:"生活觀察",  type:"fun",     question:"老公的體重是多少？"},
@@ -280,7 +280,7 @@ const spaceDefs = [
     {index:11, name:"婚姻試煉",  type:"trial",   trial:true},
     {index:12, name:"攜手同行",  type:"love",    question:"你最欣賞另一半的一個特質是什麼？"},
     {index:13, name:"金錢觀念",  type:"love",    question:"你們理想中的家庭財務規劃是什麼？"},
-    {index:14, name:"家庭藍圖",  type:"love",    question:"未來想在哪個城市生活或退休？"},
+    {index:14, name:"隨機事件",  type:"event"},
     {index:15, name:"遇見神",    type:"god",     blessing:true},
     {index:16, name:"珍惜彼此",  type:"gift",    question:"老婆最想收到的生日禮物是什麼（除了耶穌）？"},
     {index:17, name:"旅行冒險",  type:"memory",  question:"最想一起去完成的一趟旅行是哪裡？"},
@@ -288,7 +288,7 @@ const spaceDefs = [
     {index:19, name:"婚姻試煉",  type:"trial",   trial:true},
     {index:20, name:"未來計畫",  type:"love",    question:"要在台灣的哪個城市退休？"},
     {index:21, name:"家庭夢想",  type:"love",    question:"你認為給孩子最好的禮物是什麼（除了耶穌）？"},
-    {index:22, name:"幸福累積",  type:"gift",    question:"兩人同時寫下對方最喜歡的一道料理（先寫自己的，再猜對方的），看答案是否一致。"},
+    {index:22, name:"隨機事件",  type:"event"},
     {index:23, name:"遇見神",    type:"god",     blessing:true},
     {index:24, name:"婚姻試煉",  type:"trial",   trial:true},
     {index:25, name:"永恆回憶",  type:"memory",  question:"一人用一句話形容另一半，另一半猜猜自己被形容的是什麼。"},
@@ -332,6 +332,29 @@ const godQuestions = [
     "請為另一半祝福禱告一句話",
     "一起說出對未來家庭的祝福與盼望"
 ];
+
+// -------------------------------
+// 隨機事件池（夫妻小孩主題，踩到事件格時抽一題）
+// effect: skip＝下一輪自動跳過 / move＝自動前進或後退 N 格 / reroll＝再擲一次
+// -------------------------------
+const randomEvents = [
+    {kind:"bad",  title:"出門前小孩烙賽",     text:"出門前一秒，小孩突然烙賽，衣服褲子全換，約會直接泡湯。",                 effect:{type:"skip"},            effectText:"效果：本回合行動取消，下一輪自動跳過"},
+    {kind:"bad",  title:"老公遲到大吵一架",   text:"老公說好要接小孩，卻遲到半小時，老婆氣到大吵一架。",                     effect:{type:"move", amount:-2},  effectText:"效果：退兩格"},
+    {kind:"bad",  title:"小孩把口紅畫滿牆",   text:"老婆最愛的口紅被小孩拿來畫牆，夫妻哭笑不得，清了半天。",                 effect:{type:"move", amount:-1},  effectText:"效果：退一格"},
+    {kind:"good", title:"小孩第一次叫爸爸媽媽", text:"小孩突然開口叫了一聲「爸爸」，夫妻感動到不行，覺得一切都值得了。",         effect:{type:"move", amount:2},   effectText:"效果：前進兩格"},
+    {kind:"good", title:"難得兩人世界",       text:"小孩終於睡著了，夫妻難得可以好好約會、說說話。",                         effect:{type:"reroll"},          effectText:"效果：再擲一次"},
+    {kind:"good", title:"全家出遊大成功",     text:"全家一起出遊，小孩玩得超開心，照片拍了一百張。",                         effect:{type:"move", amount:1},   effectText:"效果：前進一格"}
+];
+let lastEventIdx = -1; // 避免連續兩次抽到同一個事件
+function drawRandomEvent(){
+    // 好壞機率各半
+    const kind = Math.random() < 0.5 ? "good" : "bad";
+    let pool = randomEvents.map((e,i)=>i).filter(i=>randomEvents[i].kind===kind && i!==lastEventIdx);
+    if(pool.length===0) pool = randomEvents.map((e,i)=>i).filter(i=>randomEvents[i].kind===kind);
+    const idx = pool[Math.floor(Math.random()*pool.length)];
+    lastEventIdx = idx;
+    return randomEvents[idx];
+}
 
 // -------------------------------
 // 婚姻修復經文庫
@@ -442,6 +465,7 @@ name:"第一隊",
 position:0,
 score:0,
 entered:false,
+skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
 },
 
@@ -450,6 +474,7 @@ name:"第二隊",
 position:0,
 score:0,
 entered:false,
+skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
 },
 
@@ -458,6 +483,7 @@ name:"第三隊",
 position:0,
 score:0,
 entered:false,
+skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
 },
 
@@ -466,6 +492,7 @@ name:"第四隊",
 position:0,
 score:0,
 entered:false,
+skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
 },
 
@@ -474,6 +501,7 @@ name:"第五隊",
 position:0,
 score:0,
 entered:false,
+skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
 }
 
@@ -513,12 +541,11 @@ const starLayer = document.getElementById("starLayer");
 
 // 格子名稱（顯示在等角磚上，index 0 = START, index 30 = LOVE終點）
 const SPACE_NAMES=[
-"","甜蜜回憶","初次相遇","第一次約會","珍貴回憶","遇見神","甜蜜約會",
-"驚喜時刻","彼此了解","生活觀察","溝通練習","婚姻試煉","攜手同行",
-"金錢觀念","家庭藍圖","遇見神","珍惜彼此","旅行冒險","共同目標",
-"婚姻試煉","未來計畫","家庭夢想","幸福累積","遇見神","婚姻試煉",
-"永恆回憶","婚姻試煉","遇見神","婚姻試煉","遇見神",
-""
+"","甜蜜回憶","初次相遇","第一次約會","珍貴回憶","遇見神","隨機事件",
+"驚喜時刻","彼此了解","生活觀察","溝通練習","婚姻試煉","攜手同行","金錢觀念",
+"隨機事件","遇見神","珍惜彼此","旅行冒險","共同目標","婚姻試煉","未來計畫",
+"家庭夢想","隨機事件","遇見神","婚姻試煉","永恆回憶","婚姻試煉","遇見神",
+"婚姻試煉","遇見神",""
 ];
 
 // -------------------------------
@@ -544,6 +571,7 @@ const ICON_DEFS=`<svg id="iconDefs" width="0" height="0" style="position:absolut
 <radialGradient id="washRose" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffdcec" stop-opacity=".55"/><stop offset="1" stop-color="#ffdcec" stop-opacity="0"/></radialGradient>
 <radialGradient id="washCoral" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe3d4" stop-opacity=".55"/><stop offset="1" stop-color="#ffe3d4" stop-opacity="0"/></radialGradient>
 <radialGradient id="washGold" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff4c9" stop-opacity=".55"/><stop offset="1" stop-color="#fff4c9" stop-opacity="0"/></radialGradient>
+<radialGradient id="washLav" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#eee2ff" stop-opacity=".6"/><stop offset="1" stop-color="#eee2ff" stop-opacity="0"/></radialGradient>
 </defs></svg>`;
 
 // -------------------------------
@@ -555,6 +583,7 @@ const ICON_MEMORY=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry=
 const ICON_LOVE=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washRose)"/><g transform="translate(1 3) scale(.6)"><path d="${ICON_HEART}" fill="#ff9878" opacity=".9"/></g><g transform="translate(15 12) scale(.6)"><path d="${ICON_HEART}" fill="url(#wgRoseR)"/></g></svg>`;
 const ICON_GIFT=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washGold)"/><rect x="12" y="22" width="24" height="18" rx="3" fill="url(#wgGoldR)" stroke="rgba(180,130,40,.28)" stroke-width="1"/><rect x="10" y="17" width="28" height="7" rx="2.5" fill="#ffcf5e" stroke="rgba(180,130,40,.28)" stroke-width="1"/><rect x="21.5" y="17" width="5" height="23" fill="#f2568f" opacity=".9"/><ellipse cx="19" cy="14" rx="5" ry="3.5" fill="#f2568f" transform="rotate(-25 19 14)"/><ellipse cx="29" cy="14" rx="5" ry="3.5" fill="#f2568f" transform="rotate(25 29 14)"/><circle cx="24" cy="16" r="2.5" fill="#d84c8d"/></svg>`;
 const ICON_FUN=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(120,60,90,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washCoral)"/><path d="M24 10 L27.5 19.1 L37.3 19.7 L29.7 24 L32.2 35.3 L24 30 L15.8 35.3 L18.3 24 L10.7 19.7 L20.5 19.1 Z" fill="url(#wgCoralR)" stroke="rgba(220,110,60,.28)" stroke-width="1"/><circle cx="38" cy="12" r="1.8" fill="#ffb066"/><circle cx="10" cy="16" r="1.5" fill="#ffb066"/></svg>`;
+const ICON_EVENT=`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(90,60,120,.10)"/><circle cx="24" cy="24" r="19" fill="url(#washLav)"/><circle cx="24" cy="24" r="14.5" fill="#f4edff" stroke="rgba(150,110,220,.35)" stroke-width="1.2"/><text x="24" y="34" font-size="27" font-weight="900" text-anchor="middle" fill="url(#wgLav)" stroke="rgba(120,90,180,.25)" stroke-width="0.6">?</text><circle cx="37" cy="13" r="1.8" fill="#b78af5"/><circle cx="11" cy="15" r="1.5" fill="#b78af5"/></svg>`;
 
 const SPACE_ICONS={
 
@@ -579,7 +608,7 @@ const SPACE_ICONS={
 <ellipse cx="24" cy="6" rx="5.5" ry="1.6" fill="none" stroke="#f0c95c" stroke-width="1.6" opacity=".95"/><path d="M9 10 l1 2.4 2.4 1 -2.4 1 -1 2.4 -1 -2.4 -2.4 -1 2.4 -1 Z" fill="#ffe9a8" opacity=".95"/><path d="M38 12 l0.8 1.9 1.9 0.8 -1.9 0.8 -0.8 1.9 -0.8 -1.9 -1.9 -0.8 1.9 -0.8 Z" fill="#fff3c4" opacity=".9"/>
 <ellipse cx="18.5" cy="18" rx="3" ry="1.6" fill="#fff" opacity=".5" transform="rotate(-25 18.5 18)"/></svg>`,
 
-6:ICON_LOVE,
+6:ICON_EVENT,
 
 7:ICON_GIFT,
 
@@ -605,7 +634,7 @@ const SPACE_ICONS={
 
 13:ICON_LOVE,
 
-14:ICON_LOVE,
+14:ICON_EVENT,
 
 15:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(180,140,60,.15)"/>
 <ellipse cx="24" cy="14" rx="6" ry="2.8" fill="#fff8e0" opacity=".6"/>
@@ -642,7 +671,7 @@ const SPACE_ICONS={
 
 21:ICON_LOVE,
 
-22:ICON_GIFT,
+22:ICON_EVENT,
 
 23:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(180,140,60,.15)"/>
 <ellipse cx="24" cy="14" rx="6" ry="2.8" fill="#fff8e0" opacity=".6"/>
@@ -1368,13 +1397,18 @@ function beginAnswering(){
     pushQuestionToFirebase();
     startCountdown();
 }
+// 自動換隊計時器（計分後延遲換隊；Undo 時取消，避免還原後還自動跳隊）
+let autoAdvanceTimer=null;
 function scoreCurrentTeam(point){
     addScore(currentTeam, point);
     playScoreSound(); // D12c：計分上揚兩音（放這裡可覆蓋主按鈕與 forceGod／forceTrial 的覆寫 handler）
     currentDeadline=0; // D13：已計分，題目結束，重整不再恢復倒數
     pendingQuestion=null;
-    questionBox.textContent="已＋"+point+" 分，請按 ➡ 下一隊";
+    questionBox.textContent="已＋"+point+" 分，自動換到下一隊…";
     rollBtn.disabled=true;
+    // 自動換隊：讓主持人看一下計分結果，再自動跳到下一隊（不再需要手動按下一隊）
+    if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
+    autoAdvanceTimer=setTimeout(()=>{ autoAdvanceTimer=null; advanceToNextTeam(); },1200);
 }
 function setQuestionButtonsForAnswer(){
     correctBtn.style.display="none";
@@ -1461,7 +1495,7 @@ function _defaultJourney(){
 function _sanitizeTeam(t, idx){
     // D4：單隊損壞只修該隊，不丟整份存檔
     const dflt = { name: ["第一隊","第二隊","第三隊","第四隊","第五隊"][idx],
-        position: 0, score: 0, entered: false, journey: _defaultJourney() };
+        position: 0, score: 0, entered: false, skipNext: false, journey: _defaultJourney() };
     if(!t || typeof t !== "object") return dflt;
     const j = (t.journey && typeof t.journey === "object") ? t.journey : {};
     return {
@@ -1469,6 +1503,7 @@ function _sanitizeTeam(t, idx){
         position: _clampInt(t.position, 0, 30, 0), // D4：position 夾到 0–30，99 這類壞值不再讓 placePieces 拋錯
         score: (typeof t.score === "number" && Number.isFinite(t.score)) ? Math.trunc(t.score) : 0,
         entered: !!t.entered,
+        skipNext: !!t.skipNext, // 隨機事件跳過旗標（存檔要保存）
         journey: {
             hasMetGod: !!j.hasMetGod,
             hasTrial: !!j.hasTrial,
@@ -1878,6 +1913,60 @@ moveStep(now+1,target,finish);
 
 }
 
+// 往後走一格一格退回（隨機事件壞事用；moveStep 只會往前，往後要另外走）
+// 結構對照 moveStep，方向相反；到達目標後同樣落地回饋並呼叫 finish
+function moveStepBackward(now,target,finish){
+
+const piece=document.getElementById("piece"+currentTeam);
+
+if(now<=target){
+
+piece.classList.remove("walking");
+
+piece.classList.remove("jump");
+
+piece.classList.add("land");
+playLandSound();
+setTimeout(()=>{ piece.classList.remove("land"); }, 420);
+
+updatePawnDance();
+
+finish();
+
+return;
+
+}
+
+piece.classList.add("walking");
+
+playStepSound();
+
+updatePawnDance();
+
+const prev=spaces[now-1];
+
+piece.style.left=(prev.x-14+(currentTeam%2)*24)+"px";
+
+piece.style.top=(prev.y-31+Math.floor(currentTeam/2)*24)+"px";
+
+spotlightTeam(currentTeam);
+
+piece.classList.remove("jump");
+
+void piece.offsetWidth;
+
+piece.classList.add("jump");
+
+setTimeout(()=>{
+
+highlightCell(now - 1);
+
+moveStepBackward(now-1,target,finish);
+
+},860);
+
+}
+
 // -------------------------------
 // 特殊事件動畫（5 秒 3 階段）
 // 0~1s 進場 → 1~4s 展示 → 4~5s 離場
@@ -1926,6 +2015,100 @@ function showTrialAnimation(){
 // 題目
 // -------------------------------
 
+// -------------------------------
+// 隨機事件：彈窗＋自動執行
+// -------------------------------
+// 踩到事件格時抽一個事件，彈窗顯示標題＋內容＋效果；按「知道了」後效果自動執行，
+// 不需要主持人手動操作。showQuestion 會 await 它，所以 moving 在效果跑完前保持鎖住。
+let currentEvent = null;
+function showRandomEvent(){
+    return new Promise(resolve=>{
+        const ev = drawRandomEvent();
+        currentEvent = ev;
+        document.getElementById("eventTitle").textContent = (ev.kind==="good" ? "🌟 " : "🌧️ ") + ev.title;
+        document.getElementById("eventText").textContent = ev.text;
+        document.getElementById("eventEffect").textContent = ev.effectText;
+        const ov = document.getElementById("eventOverlay");
+        ov.classList.add("show");
+        // 好事用神的音效、壞事用試煉的音效（重用現有音效）
+        try{ playEventSound(ev.kind==="good" ? "god" : "trial"); }catch(_){}
+        const closeBtn = document.getElementById("eventCloseBtn");
+        closeBtn.onclick = ()=>{
+            closeBtn.onclick = null; // 防連點重複執行
+            ov.classList.remove("show");
+            try{ playClickSound(); }catch(_){}
+            executeEventEffect(ev).then(resolve);
+        };
+    });
+}
+
+// 執行事件效果（自動，不需主持人操作）；完成後 resolve，讓 showQuestion 收尾
+function executeEventEffect(ev){
+    const team = teams[currentTeam];
+    const eff = ev.effect;
+    if(eff.type === "skip"){
+        // 壞事暫停：標記下一輪跳過，存檔保存旗標，本回合直接結束換隊
+        team.skipNext = true;
+        questionBox.textContent = "🌧️ " + ev.title + "：下一輪自動跳過";
+        saveGame();
+        advanceToNextTeam();
+        return Promise.resolve();
+    }
+    if(eff.type === "reroll"){
+        // 好事再擲：不換隊，同一隊再擲一次（rollBtn 保持啟用）
+        questionBox.textContent = "🌟 " + ev.title + "：再擲一次！";
+        rollBtn.disabled = false;
+        saveGame();
+        return Promise.resolve();
+    }
+    // move：人偶自動往前／往後走 N 格（用現有走路動畫，走完才換隊）
+    const target = Math.max(0, Math.min(spaces.length - 1, team.position + eff.amount));
+    questionBox.textContent = (eff.amount > 0 ? "🌟 " : "🌧️ ") + ev.title + (eff.amount > 0 ? "：前進" + eff.amount + "格" : "：退" + (-eff.amount) + "格");
+    if(target === team.position){
+        // 已在起點退無可退（或已在終點），直接換隊
+        saveGame();
+        advanceToNextTeam();
+        return Promise.resolve();
+    }
+    return new Promise(resolve=>{
+        viewport.classList.add("follow-cam");
+        const finishMove = async ()=>{
+            team.position = target;
+            placePieces();
+            // 終點補完（對照 movePiece）：事件移動走到 LOVE 時也要補神／試煉，否則保底保證會被事件移動繞過
+            if(target>=spaces.length-1){
+                if(!team.journey.hasMetGod){
+                    await showBlessingLead();
+                    await forceGod(team);
+                    placePieces();
+                }
+                if(!team.journey.hasTrial){
+                    await forceTrial(team);
+                    placePieces();
+                }
+            }
+            checkWinner();
+            saveGame();
+            setTimeout(()=>{ viewport.classList.remove("follow-cam"); }, 850);
+            if(!gameOver) advanceToNextTeam();
+            resolve();
+        };
+        if(eff.amount > 0){
+            moveStep(team.position, target, finishMove);
+        }else{
+            moveStepBackward(team.position, target, finishMove);
+        }
+    });
+}
+
+// 測試鉤子（不影響遊戲流程）：把事件／換隊函式掛到 window，方便自動化驗證
+window.__cbgtTest = {
+    drawRandomEvent, showRandomEvent, executeEventEffect, advanceToNextTeam,
+    getTeams: ()=>teams,
+    getCurrentTeam: ()=>currentTeam,
+    setCurrentTeam: (i)=>{ currentTeam=i; updateTurn(); }
+};
+
 async function showQuestion(){
 const team = teams[currentTeam];
 
@@ -1967,6 +2150,12 @@ if(currentSpace.trial){
     }
 }
 
+if(currentSpace.type==="event"){
+    // 隨機事件格：抽一個事件、彈窗顯示，按關閉後自動執行效果
+    await showRandomEvent();
+    return;
+}
+
 if(currentSpace.question){
     questionBox.textContent=currentSpace.question;
     overlayQuestion.textContent=currentSpace.question;
@@ -1978,8 +2167,36 @@ if(currentSpace.question){
 }
 
 // -------------------------------
-// 下一隊
+// 下一隊（自動換隊共用函式）
 // -------------------------------
+// 計分完成、事件效果執行完都會自動呼叫；nextBtn 手動按也是同一條路。
+// 跳過機制：輪到某隊時若 skipNext 為 true，清除旗標並自動再往下一隊跳
+// （不留在該隊、不讓該隊擲骰），最多繞兩圈避免無限迴圈。
+function advanceToNextTeam(){
+    if(gameOver) return;
+    if(activeTeamCount===0) return;
+    let _guard = 0;
+    while(_guard < 10){
+        currentTeam = (currentTeam + 1) % 5;
+        _guard++;
+        if(!teamActive[currentTeam]) continue;
+        if(teams[currentTeam].skipNext){
+            teams[currentTeam].skipNext = false;
+            continue;
+        }
+        break;
+    }
+    playTurnSound(); // D12c：換隊輕柔提示音
+    updateTurn();
+    viewport.classList.add("follow-cam");
+    spotlightTeam(currentTeam);
+    setTimeout(()=>{
+        viewport.classList.remove("follow-cam");
+    },900);
+    // A5：計分後鎖住的擲骰，下一隊才恢復（遊戲結束時保持鎖住）
+    if(!gameOver) rollBtn.disabled=false;
+    saveGame();
+}
 
 const nextBtn=document.getElementById("nextBtn");
 
@@ -1989,30 +2206,7 @@ nextBtn
 
 if(moving) return;
 
-if(activeTeamCount===0) return;
-
-// D6：輪次跳過未啟用的隊（最多繞一圈；若只剩目前這隊啟用，繞回自己）
-let _guard = 0;
-do {
-    currentTeam = (currentTeam + 1) % 5;
-    _guard++;
-} while (!teamActive[currentTeam] && _guard < 5);
-
-playTurnSound(); // D12c：換隊輕柔提示音
-updateTurn();
-
-viewport.classList.add("follow-cam");
-
-spotlightTeam(currentTeam);
-
-setTimeout(()=>{
-    viewport.classList.remove("follow-cam");
-},900);
-
-// A5：計分後鎖住的擲骰，下一隊才恢復（遊戲結束時保持鎖住）
-if(!gameOver) rollBtn.disabled=false;
-
-saveGame();
+advanceToNextTeam();
 
 });
 
@@ -3053,6 +3247,7 @@ currentQid=0;
 currentDeadline=0; // D13：Undo 清掉恢復中的倒數（恢復後又被 Undo 清掉是正常的）
 pendingQuestion=null;
 if(winnerTimeout){ clearTimeout(winnerTimeout); winnerTimeout=null; }
+if(autoAdvanceTimer){ clearTimeout(autoAdvanceTimer); autoAdvanceTimer=null; } // 自動換隊取消（還原後不自動跳隊）
 if(repairVerseTimer){ clearTimeout(repairVerseTimer); repairVerseTimer=null; }
 // 修復經文畫面不論在哪個階段都要關掉（第二階段計時器已跑完、本身是 null）
 stopEventSound("god"); stopEventSound("trial");
@@ -3082,6 +3277,7 @@ setDiceFace(state.dice);
         teams[index].score = team.score;
         teams[index].name = team.name;
         teams[index].entered = team.entered;
+        teams[index].skipNext = !!team.skipNext; // 隨機事件跳過旗標一併還原
         if(team.journey){ teams[index].journey = JSON.parse(JSON.stringify(team.journey)); }
     });
 
