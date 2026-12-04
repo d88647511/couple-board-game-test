@@ -1368,7 +1368,18 @@ const excellentBtn=document.getElementById("excellentBtn");
 
 // 題目按鈕在頂層綁定一次（第一次出題前主持人遙控也能生效；
 // showQuestion 內不再重複綁定，forceGod/forceTrial 流程內仍會暫時覆寫）
-closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); };
+// D15：一般題按「關閉」也算回合結束（0 分），自動換到下一隊——
+// 否則關閉後還停在同一隊、擲骰又恢復，等於同一隊可以免費再骰一次。
+function closeQuestionWithoutScore(){
+    if(!pendingQuestion) return; // 沒有待答題目時只是關掉浮層，不換隊
+    currentDeadline=0;
+    pendingQuestion=null;
+    questionBox.textContent="未計分，自動換到下一隊…";
+    rollBtn.disabled=true;
+    if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
+    autoAdvanceTimer=setTimeout(()=>{ autoAdvanceTimer=null; advanceToNextTeam(); },1200);
+}
+closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); closeQuestionWithoutScore(); };
 // D12c：關閉鈕 tick（用 addEventListener，forceGod／forceTrial 覆寫 onclick 時仍保留）
 closeQuestionBtn.addEventListener("click", ()=>{ playClickSound(); });
 // 把目前題目推到 Firebase，讓手機端同步作答（20 秒倒數以 deadline 為準）
