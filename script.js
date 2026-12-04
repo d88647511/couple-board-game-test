@@ -1834,16 +1834,19 @@ dice.classList.add("rolling");
 
 const finalValue=pickDiceValue(teams[currentTeam]);
 
-// 3D 翻滾：立方體多轉 2–3 圈落到該面（transition 0.7s），不用再每 70ms 換面
+// 3D 翻滾：立方體多轉 4 圈落到該面（1.6s，easeOut 減速），不用再每 70ms 換面
 setDiceFace(finalValue, true);
 
+// 擲骰到走子的延遲要跟骰子翻滾對上：3D 模式 1.6 秒（骰子落定那一刻起步，
+// 人偶不多等），2D 模式維持 0.7 秒（DOM 骰子 transition 0.7s）
+const ROLL_MS = document.body.classList.contains("mode-3d") ? 1600 : 700;
 setTimeout(()=>{
 
 dice.classList.remove("rolling");
 
 movePiece(finalValue);
 
-},700);
+}, ROLL_MS);
 
 });
 

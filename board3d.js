@@ -83,6 +83,141 @@ function fallbackBoardTexture(){
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// 底板＝棋盤圖向外「暈開」的延展：中央照原圖比例，
+// 四周取圖的邊緣色帶向外拉伸＋輕微模糊，底板看起來就是同一張畫的延續，
+// 棋盤邊緣不再是一條硬線。gw/gh 是底板貼圖尺寸（底板 34x22、棋盤 24x13.19）。
+function makeExtendedGroundTexture(img, gw, gh){
+  const c = document.createElement('canvas'); c.width = gw; c.height = gh;
+  const g = c.getContext('2d');
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const bw = Math.round(gw * 24 / 34), bh = Math.round(gh * 13.19 / 22);
+  const bx = Math.round((gw - bw) / 2), by = Math.round((gh - bh) / 2);
+  const S = 48; // 取邊緣 48px 的色帶向外拉伸
+  // 上／下環（只取中央寬度那段，角落留給左右環）
+  g.drawImage(img, 0, 0, iw, S, bx, 0, bw, by);
+  g.drawImage(img, 0, ih - S, iw, S, bx, by + bh, bw, gh - by - bh);
+  // 左／右環
+  g.drawImage(img, 0, 0, S, ih, 0, by, bx, bh);
+  g.drawImage(img, iw - S, 0, S, ih, bx + bw, by, gw - bx - bw, bh);
+  // 四角填角落色（取角落 48x48 的平均色近似）
+  g.drawImage(img, 0, 0, S, S, 0, 0, bx, by);
+  g.drawImage(img, iw - S, 0, S, S, bx + bw, 0, gw - bx - bw, by);
+  g.drawImage(img, 0, ih - S, S, S, 0, by + bh, bx, gh - by - bh);
+  g.drawImage(img, iw - S, ih - S, S, S, bx + bw, by + bh, gw - bx - bw, gh - by - bh);
+  // 中央照原圖比例（跟棋盤平面的貼圖完全對齊）
+  g.drawImage(img, bx, by, bw, bh);
+  // 整張輕微模糊，把色帶與中央的接縫化開（中央反正被棋盤蓋住）
+  try { g.filter = 'blur(3px)'; g.drawImage(c, 0, 0); g.filter = 'none'; } catch (e) {}
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// 棋盤邊緣羽化：alphaMap 四邊由白漸黑，棋盤圖的矩形邊緣溶進底板
+function featherAlphaTexture(){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 282;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 282);
+  const f = 30;
+  let gr;
+  gr = g.createLinearGradient(0, 0, 0, f);
+  gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff');
+  g.fillStyle = gr; g.fillRect(0, 0, 512, f);
+  gr = g.createLinearGradient(0, 282, 0, 282 - f);
+  gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff');
+  g.fillStyle = gr; g.fillRect(0, 282 - f, 512, f);
+  gr = g.createLinearGradient(0, 0, f, 0);
+  gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff');
+  g.fillStyle = gr; g.fillRect(0, 0, f, 282);
+  gr = g.createLinearGradient(512, 0, 512 - f, 0);
+  gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff');
+  g.fillStyle = gr; g.fillRect(512 - f, 0, f, 282);
+  return new THREE.CanvasTexture(c);
+}
+
+// 取圖四個角落的平均色（背景／霧的實測天色）
+function sampleEdgeColor(img){
+  try {
+    const c = document.createElement('canvas'); c.width = 8; c.height = 8;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, 8, 8);
+    const d = g.getImageData(0, 0, 8, 8).data;
+    let r = 0, gn = 0, b = 0, n = 0;
+    [[0, 0], [7, 0], [0, 7], [7, 7], [3, 0], [4, 0], [0, 3], [0, 4], [7, 3], [7, 4], [3, 7], [4, 7]]
+      .forEach(([x, y]) => {
+        const i = (y * 8 + x) * 4;
+        r += d[i]; gn += d[i + 1]; b += d[i + 2]; n++;
+      });
+    return new THREE.Color(r / n / 255, gn / n / 255, b / n / 255);
+  } catch (e) {
+    return new THREE.Color(0xc9d6e2);
+  }
+}
+
+function hexA(hex, a){
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+// 水彩鵝卵石貼圖：底色＋暈染斑塊＋深色勾邊＋紙紋斑點，
+// 顏色刻意壓暗壓灰，跟棋盤圖上畫的鵝卵石同一語彙，
+// 不再是亮面塑膠蛋。Canvas 256，石頭佔內切圓（UV 是正投影）。
+function pebbleTexture(base, dark, light){
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  // 暈染斑塊：深／淺兩種洗色，邊緣柔和
+  for (let i = 0; i < 46; i++){
+    const x = Math.random() * 256, y = Math.random() * 256;
+    const r = 14 + Math.random() * 46;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    const col = Math.random() < 0.55 ? dark : light;
+    grad.addColorStop(0, hexA(col, 0.05 + Math.random() * 0.10));
+    grad.addColorStop(1, hexA(col, 0));
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  // 頂光：很淡的上方亮面（柔光，不是高光點）
+  const top = g.createRadialGradient(128, 92, 8, 128, 128, 150);
+  top.addColorStop(0, 'rgba(255,255,255,0.13)');
+  top.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = top; g.fillRect(0, 0, 256, 256);
+  // 紙紋斑點
+  for (let i = 0; i < 320; i++){
+    const x = Math.random() * 256, y = Math.random() * 256;
+    g.fillStyle = Math.random() < 0.5 ? hexA(dark, 0.05) : 'rgba(255,255,255,0.05)';
+    g.beginPath(); g.arc(x, y, 0.6 + Math.random() * 1.4, 0, Math.PI * 2); g.fill();
+  }
+  // 勾邊：兩圈微晃的深色橢圓，模仿水彩勾邊
+  for (let k = 0; k < 2; k++){
+    g.strokeStyle = hexA(dark, k === 0 ? 0.34 : 0.18);
+    g.lineWidth = k === 0 ? 9 : 5;
+    g.beginPath();
+    g.ellipse(128 + (Math.random() * 4 - 2), 128 + (Math.random() * 4 - 2),
+      116 - k * 4, 116 - k * 4, 0, 0, Math.PI * 2);
+    g.stroke();
+  }
+  // 邊緣暈：由外向內的深色漸層，讓石頭邊緣沉下去
+  const rim = g.createRadialGradient(128, 128, 92, 128, 128, 128);
+  rim.addColorStop(0, hexA(dark, 0));
+  rim.addColorStop(1, hexA(dark, 0.22));
+  g.fillStyle = rim; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// 低圓頂鵝卵石：平面圓＋頂部微隆（高 0.14），UV 是正投影，
+// 水彩貼圖不會像球面那樣被拉扯，形狀也不會鼓成一顆蛋
+function makePebbleGeo(radius, height){
+  const geo = new THREE.CircleGeometry(radius, 48);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++){
+    const x = pos.getX(i), y = pos.getY(i);
+    const r = Math.min(1, Math.hypot(x, y) / radius);
+    pos.setZ(i, height * Math.pow(Math.cos(r * Math.PI / 2), 0.8));
+  }
+  geo.computeVertexNormals();
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
 function detectAutoQuality(){
   try {
     const coarse = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
@@ -117,8 +252,10 @@ export function init3D(){
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xfdf3f6);
-  scene.fog = new THREE.Fog(0xfdf3f6, 34, 62);
+  // 底色先用棋盤圖邊緣的實測天色（淡藍 #c9d6e2），圖載好後再用實測值微調；
+  // 截圖裡三層分界生硬，就是粉紅底＋米色底板跟棋盤圖的顏色對不上
+  scene.background = new THREE.Color(0xc9d6e2);
+  scene.fog = new THREE.Fog(0xc9d6e2, 26, 60);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
 
   scene.add(new THREE.HemisphereLight(0xfff0f5, 0xe8dcc8, 0.95));
@@ -131,44 +268,72 @@ export function init3D(){
   scene.add(sun);
 
   // ---- 棋盤：正式版同一張水彩圖當貼圖（光影已烘焙在圖裡） ----
+  // 三層融成一張畫：底板＝棋盤圖向外暈開的延展、背景＝圖邊緣的實測天色、
+  // 棋盤邊緣再羽化溶進底板。圖載好前底板先用實測天色佔位，不閃粉紅。
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0xc9d6e2, roughness: 1 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(34, 22), groundMat);
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.14; ground.receiveShadow = true;
+  scene.add(ground);
+  function applyBoardArt(source){
+    const edge = sampleEdgeColor(source);
+    scene.background = edge; scene.fog.color.copy(edge);
+    const gt = makeExtendedGroundTexture(source, 1024, 664);
+    gt.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    groundMat.map = gt;
+    groundMat.color.set(0xffffff);
+    groundMat.needsUpdate = true;
+  }
   let boardTex;
   try {
     if (typeof BOARD_IMG_DATA_URI === 'string' && BOARD_IMG_DATA_URI.startsWith('data:image')) {
       const img = new Image();
       boardTex = new THREE.Texture(img);
-      img.onload = () => { boardTex.needsUpdate = true; };
+      img.onload = () => { boardTex.needsUpdate = true; applyBoardArt(img); };
       img.src = BOARD_IMG_DATA_URI;
       boardTex.colorSpace = THREE.SRGBColorSpace;
-    } else boardTex = fallbackBoardTexture();
-  } catch (e) { boardTex = fallbackBoardTexture(); }
+    } else {
+      boardTex = fallbackBoardTexture();
+      applyBoardArt(boardTex.image);
+    }
+  } catch (e) {
+    boardTex = fallbackBoardTexture();
+    applyBoardArt(boardTex.image);
+  }
   boardTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(34, 22),
-    new THREE.MeshStandardMaterial({ color: 0xf3e2d3, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.14; ground.receiveShadow = true;
-  scene.add(ground);
   const board = new THREE.Mesh(
     new THREE.PlaneGeometry(24, 13.19),
-    new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.92, metalness: 0 }));
+    new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.92, metalness: 0,
+      transparent: true, alphaMap: featherAlphaTexture() }));
   board.rotation.x = -Math.PI / 2; board.position.y = -0.05; board.receiveShadow = true;
   scene.add(board);
 
-  // ---- 格子：讀 DOM .space（buildBoard 建的） ----
+  // ---- 格子：低圓頂水彩鵝卵石（平面 UV＋暈染貼圖），不是亮面球體 ----
   const glowTex = glowTexture();
-  const tileGeo = new THREE.SphereGeometry(0.88, 28, 18);
-  const tileMats = {
-    cream: new THREE.MeshStandardMaterial({ color: 0xf7ead0, roughness: 0.85 }),
-    memory: new THREE.MeshStandardMaterial({ color: 0xf3dde6, roughness: 0.85 }),
-    god: new THREE.MeshStandardMaterial({ color: 0xffd24d, roughness: 0.22, metalness: 0.9, emissive: 0x664400, emissiveIntensity: 0.35 }),
-    trial: new THREE.MeshStandardMaterial({ color: 0x3a4356, roughness: 0.5, metalness: 0.35 }),
-    event: new THREE.MeshStandardMaterial({ color: 0xe9defc, roughness: 0.85 }),
-    gift: new THREE.MeshStandardMaterial({ color: 0xffe9a8, roughness: 0.8 }),
-    love: new THREE.MeshStandardMaterial({ color: 0xffc9de, roughness: 0.85 }),
-    fun: new THREE.MeshStandardMaterial({ color: 0xffd9c2, roughness: 0.85 }),
-    start: new THREE.MeshStandardMaterial({ color: 0xff9ecf, roughness: 0.7 }),
-    goal: new THREE.MeshStandardMaterial({ color: 0xff5fa8, roughness: 0.6, emissive: 0x881144, emissiveIntensity: 0.25 }),
+  const tileGeo = makePebbleGeo(0.88, 0.14);
+  // 各類格子的水彩配色（刻意壓暗壓灰，跟棋盤圖上的鵝卵石同一語彙）
+  const PEBBLE = {
+    cream: ['#ecdfc2', '#cfbd97', '#f8f1de'],
+    memory: ['#efdde4', '#d5b3c2', '#f9eef2'],
+    god: ['#d9b96a', '#b08a35', '#eed493'],
+    trial: ['#565664', '#33333f', '#7d7d8f'],
+    event: ['#e2d9f2', '#c0aede', '#f2edfb'],
+    gift: ['#f2df9e', '#d3b266', '#f9eec4'],
+    love: ['#f4c3d4', '#d89ab2', '#fbe4ee'],
+    fun: ['#f2cfae', '#d0a276', '#f9e4cd'],
+    start: ['#f2a8c8', '#d67ba6', '#f9cfe2'],
+    goal: ['#ef8fb8', '#cc6a94', '#f9c2d8'],
   };
+  const tileMats = {};
+  Object.keys(PEBBLE).forEach((k) => {
+    const [base, dark, light] = PEBBLE[k];
+    tileMats[k] = new THREE.MeshStandardMaterial({
+      map: pebbleTexture(base, dark, light),
+      roughness: 0.96, metalness: 0,
+      emissive: k === 'god' ? 0x2a1c05 : k === 'goal' ? 0x881144 : 0x000000,
+      emissiveIntensity: k === 'god' ? 0.25 : k === 'goal' ? 0.15 : 0,
+    });
+  });
   const tiles = [];       // {mesh, type, index, world:{x,z}}
   const godGlows = [];
   const spaceEls = Array.from(document.querySelectorAll('.space'));
@@ -191,7 +356,7 @@ export function init3D(){
     const world = boardPointToWorld(cx, cy);
     const big = (idx === 0 || idx === 30);
     const m = new THREE.Mesh(tileGeo, tileMats[type] || tileMats.cream);
-    m.scale.set(big ? 1.35 : 1.06, 0.26, big ? 1.05 : 0.78);
+    m.scale.set(big ? 1.35 : 1.06, 1, big ? 1.05 : 0.78);
     m.position.set(world.x, 0.02, world.z);
     m.rotation.y = -rot * Math.PI / 180;
     m.receiveShadow = true;
@@ -220,21 +385,47 @@ export function init3D(){
     scene.add(heart);
   }
 
-  // ---- 人偶：五隊夫妻（男藍＋女粉），隊伍色底盤＋當前隊金圈 ----
-  function makeFigure(shirt){
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.42, 6, 12),
-      new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.6 }));
-    body.position.y = 0.48; body.castShadow = true; g.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 18, 14),
-      new THREE.MeshStandardMaterial({ color: 0xffd9b8, roughness: 0.55 }));
-    head.position.y = 0.92; head.castShadow = true; g.add(head);
-    return g;
+  // ---- 人偶：正式版 chibi 夫妻圖（pawn-data.js，五隊 x 兩張走路幀） ----
+  // 做成直立 Sprite 永遠面向鏡頭；走路輪換兩幀，待機跳舞微動；
+  // 腳下保留隊伍色底盤＋當前隊金圈＋軟影。幾何拼的人偶已拿掉。
+  const PAWN_COLOR_KEYS = ['red', 'blue', 'green', 'yellow', 'purple'];
+  const PAWN_ASPECT = { red: 169 / 220, blue: 173 / 220, green: 184 / 220, yellow: 182 / 220, purple: 169 / 220 };
+  function pawnFrameTexture(colorKey, frame){
+    const uri = (typeof PAWN_FRAMES !== 'undefined' && PAWN_FRAMES[colorKey])
+      ? PAWN_FRAMES[colorKey][frame === 1 ? 'b' : 'a'] : null;
+    if (!uri) return null;
+    const img = new Image();
+    const t = new THREE.Texture(img);
+    img.onload = () => { t.needsUpdate = true; };
+    img.src = uri;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
   }
-  function makeCouple(color){
+  function shadowTexture(){
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(40,20,30,0.32)');
+    grad.addColorStop(1, 'rgba(40,20,30,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+  const pawnShadowTex = shadowTexture();
+  function makeCouple(color, colorKey){
     const g = new THREE.Group();
-    const man = makeFigure(0x5b8dd9); man.position.x = -0.24; g.add(man);
-    const woman = makeFigure(0xff7eb0); woman.position.x = 0.24; g.add(woman);
+    const aspect = PAWN_ASPECT[colorKey] || (169 / 220);
+    const texA = pawnFrameTexture(colorKey, 0);
+    const texB = pawnFrameTexture(colorKey, 1);
+    let sprite = null;
+    if (texA || texB){
+      sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: texA || texB, transparent: true, depthWrite: false }));
+      const h = 1.35 * aspect;
+      sprite.scale.set(1.35, h, 1);
+      sprite.position.y = h / 2 + 0.02;
+      sprite.renderOrder = 2;
+      g.add(sprite);
+    }
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.62, 0.07, 28),
       new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
     base.position.y = 0.04; base.receiveShadow = true; g.add(base);
@@ -242,32 +433,42 @@ export function init3D(){
       new THREE.MeshBasicMaterial({ color: 0xd4a017, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.09; g.add(ring);
     g.userData.ring = ring;
-    return g;
+    return { group: g, sprite, texA, texB };
   }
   const pawns = [];
   for (let i = 0; i < 5; i++){
-    const p = makeCouple(TEAM_COLORS[i]);
-    p.position.set(-6.5, 0, -3.06);
-    scene.add(p);
-    pawns.push({ group: p, target: new THREE.Vector3(-6.5, 0, -3.06), hopPhase: 0, snapped: false });
+    const { group, sprite, texA, texB } = makeCouple(TEAM_COLORS[i], PAWN_COLOR_KEYS[i]);
+    group.position.set(-6.5, 0, -3.06);
+    scene.add(group);
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 0.9),
+      new THREE.MeshBasicMaterial({ map: pawnShadowTex, transparent: true, depthWrite: false, opacity: 0.85 }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.set(-6.5, 0.02, -3.06);
+    scene.add(shadow);
+    pawns.push({ group, sprite, texA, texB, shadow, frame: 0, frameT: 0,
+      target: new THREE.Vector3(-6.5, 0, -3.06), hopPhase: 0, snapped: false });
   }
 
   // ---- 骰子：真 3D 立方體，PBR 白底粉點，對面相加為 7 ----
+  // 平常藏起來；擲骰才在棋盤正中央（LOVE 終點圈）出現、翻滾、落定，1 秒後淡出
   // 材質順序 [+x,-x,+y,-y,+z,-z] = [3,4,1,6,2,5]
   const diceMats = [3, 4, 1, 6, 2, 5].map(n => new THREE.MeshStandardMaterial({
-    map: pipTexture(n), roughness: 0.28, metalness: 0.05 }));
+    map: pipTexture(n), roughness: 0.28, metalness: 0.05, transparent: true }));
   const diceMesh = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), diceMats);
   diceMesh.castShadow = true;
-  diceMesh.position.set(-6.5, 0.55, -1.4);
+  diceMesh.visible = false;
+  diceMesh.position.set(0, 0.55, 0.8);
   scene.add(diceMesh);
+  let diceHideAt = -1, diceFading = false;
   const DICE_EULER = {
     1: [0, 0, 0], 6: [Math.PI, 0, 0], 2: [-Math.PI / 2, 0, 0],
     5: [Math.PI / 2, 0, 0], 3: [0, 0, Math.PI / 2], 4: [0, 0, -Math.PI / 2],
   };
   function diceRestPos(){
-    // 放在當前隊人偶旁邊（人偶 +z 方向 1.7，朝鏡頭）
-    const cur = currentPawnWorld();
-    return new THREE.Vector3(cur.x, 0.55, cur.z + 1.7);
+    // 骰子滾動區＝棋盤正中央（LOVE 終點那一圈），壓到終點格沒關係，不壓其他格
+    const love = tiles[30];
+    if (love) return new THREE.Vector3(love.world.x, 0.55, love.world.z);
+    return new THREE.Vector3(0, 0.55, 0.8);
   }
 
   // ---- 神格特效：光柱＋上升金粉 ----
@@ -362,16 +563,20 @@ export function init3D(){
     return w ? new THREE.Vector3(w.x, 0, w.z) : new THREE.Vector3(-6.5, 0, -3.06);
   }
 
-  // ---- 骰子動畫：真實時間 tween（不吃 capped dt，0.7 秒對上正式版 movePiece 的延遲） ----
+  // ---- 骰子動畫：真實時間 tween（不吃 capped dt） ----
+  // 翻滾 1.6 秒、轉 4 圈、easeOut 減速落定；正式版 rollBtn 的延遲同步改成 1600ms，
+  // 人偶在骰子落定那一刻起步，不多等
+  const easeInOutQuad = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  const easeOutCubic = k => 1 - Math.pow(1 - k, 3);
   const tweens = [];
-  function tween(dur, onUpdate, onDone){
-    tweens.push({ t: 0, dur, onUpdate, onDone });
+  function tween(dur, onUpdate, onDone, ease){
+    tweens.push({ t: 0, dur, onUpdate, onDone, ease: ease || easeInOutQuad });
   }
   function stepTweens(dt){
     for (let i = tweens.length - 1; i >= 0; i--){
       const tw = tweens[i]; tw.t += dt;
       const k = Math.min(1, tw.t / tw.dur);
-      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const e = tw.ease(k);
       tw.onUpdate(e, k);
       if (k >= 1){ tweens.splice(i, 1); if (tw.onDone) tw.onDone(); }
     }
@@ -379,26 +584,32 @@ export function init3D(){
   function animateDice(value, tumble){
     const e = DICE_EULER[value] || DICE_EULER[1];
     if (!tumble){
+      // 初始同步：只擺好面，繼續藏著（等擲骰才出現）
       diceMesh.rotation.set(e[0], e[1], e[2]);
       diceMesh.position.copy(diceRestPos());
       return;
     }
-    // 用尤拉角插值：終點加兩整圈，翻滾看得見（四元數 slerp 加 4π 等於沒轉）
+    // 取消進行中的淡出，重新出現
+    diceHideAt = -1; diceFading = false;
+    diceMats.forEach(m => { m.opacity = 1; });
+    diceMesh.visible = true;
+    // 用尤拉角插值：終點加四整圈，翻滾看得見（四元數 slerp 加 8π 等於沒轉）
     const startPos = diceMesh.position.clone();
     const startRot = diceMesh.rotation.clone();
-    const endRot = new THREE.Euler(e[0] + Math.PI * 4, e[1] + Math.PI * 4, e[2]);
+    const endRot = new THREE.Euler(e[0] + Math.PI * 8, e[1] + Math.PI * 8, e[2]);
     const land = diceRestPos();
-    tween(0.7, (k) => {
-      diceMesh.position.lerpVectors(startPos, land, k);
-      diceMesh.position.y = THREE.MathUtils.lerp(startPos.y, land.y, k) + Math.sin(k * Math.PI) * 1.6;
+    tween(1.6, (ek, k) => {
+      diceMesh.position.lerpVectors(startPos, land, ek);
+      diceMesh.position.y = THREE.MathUtils.lerp(startPos.y, land.y, ek) + Math.sin(k * Math.PI) * 1.6;
       diceMesh.rotation.set(
-        startRot.x + (endRot.x - startRot.x) * k,
-        startRot.y + (endRot.y - startRot.y) * k,
-        startRot.z + (endRot.z - startRot.z) * k);
+        startRot.x + (endRot.x - startRot.x) * ek,
+        startRot.y + (endRot.y - startRot.y) * ek,
+        startRot.z + (endRot.z - startRot.z) * ek);
     }, () => {
       diceMesh.rotation.set(e[0], e[1], e[2]);
       diceMesh.position.copy(land);
-    });
+      diceHideAt = performance.now() + 1000;
+    }, easeOutCubic);
   }
 
   // ---- 畫質分級：自動偵測＋手動選單，存在 localStorage ----
@@ -440,11 +651,12 @@ export function init3D(){
     const t = now / 1000;
     stepTweens(dt);
 
-    // 人偶：跟著 DOM #piece 走
+    // 人偶：跟著 DOM #piece 走（chibi 立牌＋走路幀＋跳舞＋軟影）
     for (let i = 0; i < 5; i++){
       const st = domPieceState(i);
       const p = pawns[i];
       p.group.visible = st.visible;
+      p.shadow.visible = st.visible;
       if (!st.visible) continue;
       p.group.userData.ring.visible = st.active;
       const w = domPieceWorld(i);
@@ -460,12 +672,36 @@ export function init3D(){
           p.group.position.x += (tx - p.group.position.x) * k;
           p.group.position.z += (tz - p.group.position.z) * k;
           if (dist > 0.005){ p.hopPhase += dt * 9; }
+          // 走路幀：DOM walking 時兩幀輪換（0.18 秒一幀）
+          if (st.walking && p.sprite && p.texA && p.texB){
+            p.frameT += dt;
+            if (p.frameT >= 0.18){
+              p.frameT = 0;
+              p.frame = 1 - p.frame;
+              p.sprite.material.map = p.frame === 1 ? p.texB : p.texA;
+              p.sprite.material.needsUpdate = true;
+            }
+          } else if (p.frame !== 0 && p.sprite && p.texA){
+            p.frame = 0; p.frameT = 0;
+            p.sprite.material.map = p.texA;
+            p.sprite.material.needsUpdate = true;
+          }
           let y = 0;
           if (dist > 0.005) y = Math.abs(Math.sin(p.hopPhase)) * 0.35;
           if (st.dancing && !st.walking) y += Math.sin(t * 6) * 0.06;
           p.group.position.y = y;
-          if (st.dancing && !st.walking) p.group.rotation.z = Math.sin(t * 6) * 0.03;
-          else p.group.rotation.z = 0;
+          // 跳舞搖擺：立牌在畫面內左右搖（SpriteMaterial.rotation）
+          if (p.sprite){
+            p.sprite.material.rotation = (st.dancing && !st.walking) ? Math.sin(t * 6) * 0.05 : 0;
+          }
+          // 腳下軟影：跟著人偶走，跳起來時縮小變淡
+          p.shadow.position.set(p.group.position.x, 0.02, p.group.position.z);
+          const sh = Math.max(0.55, 1 - y * 0.9);
+          p.shadow.scale.set(sh, sh, 1);
+          p.shadow.material.opacity = 0.85 * sh;
+        }
+        if (firstSync){
+          p.shadow.position.set(p.group.position.x, 0.02, p.group.position.z);
         }
       }
     }
@@ -475,11 +711,11 @@ export function init3D(){
     const actEl = document.querySelector('.space.active');
     const actIdx = actEl ? parseInt(actEl.dataset.index || '-1', 10) : -1;
     if (actIdx !== activeTileIdx){
-      if (tiles[activeTileIdx]) tiles[activeTileIdx].mesh.scale.y = 0.26;
+      if (tiles[activeTileIdx]) tiles[activeTileIdx].mesh.scale.y = 1;
       activeTileIdx = actIdx;
     }
     if (tiles[activeTileIdx]){
-      tiles[activeTileIdx].mesh.scale.y = 0.26 + Math.sin(t * 3) * 0.02;
+      tiles[activeTileIdx].mesh.scale.y = 1 + Math.sin(t * 3) * 0.08;
     }
 
     // 神格呼吸光
@@ -506,6 +742,17 @@ export function init3D(){
       pGeo.attributes.position.needsUpdate = true;
       particles.material.opacity = Math.max(0, 1 - particleT * 0.8);
       if (particleT > 1.25){ particles.visible = false; particleT = -1; }
+    }
+    // 骰子淡出：落定 1 秒後 0.4 秒淡出消失
+    if (diceMesh.visible && diceHideAt > 0 && now >= diceHideAt && !diceFading){
+      diceFading = true;
+    }
+    if (diceFading){
+      let op = diceMats[0].opacity - dt / 0.4;
+      if (op <= 0){
+        op = 0; diceMesh.visible = false; diceFading = false; diceHideAt = -1;
+      }
+      diceMats.forEach(m => { m.opacity = op; });
     }
 
     // 鏡頭：跟隨中就跟著當前隊人偶，否則停在原地（雙指／拖曳可自由看）
@@ -606,6 +853,9 @@ export function init3D(){
     getFPS: () => fps,
     resetCamera,
     burstGod,
+    diceVisible: () => diceMesh.visible,
+    pawnFrame: (i) => (pawns[i] ? pawns[i].frame : -1),
+    pawnHasSprite: (i) => !!(pawns[i] && pawns[i].sprite),
   };
   window.__cbgt3d = S;
   return S;
