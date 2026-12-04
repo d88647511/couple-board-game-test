@@ -82,54 +82,118 @@ function fallbackBoardTexture(){
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// 底板＝棋盤圖向外「暈開」的延展：中央照原圖比例，
-// 四周取圖的邊緣色帶向外拉伸＋輕微模糊，底板看起來就是同一張畫的延續，
-// 棋盤邊緣不再是一條硬線。gw/gh 是底板貼圖尺寸（底板 34x22、棋盤 24x13.19）。
+// 底板＝棋盤圖的柔和雲霧延展：整張圖放大鋪滿＋重度模糊做成淡色洗底，
+// 再把原圖按比例貼回中央（跟棋盤平面完全對齊）。舊寫法是把 48px 邊緣色帶
+// 橫向／縱向拉伸，會拉出直條紋，截圖裡底板上下全是垂直拖痕。
+// 中央反正被棋盤蓋住，模糊只影響外圍的洗色。
 function makeExtendedGroundTexture(img, gw, gh){
   const c = document.createElement('canvas'); c.width = gw; c.height = gh;
   const g = c.getContext('2d');
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
   const bw = Math.round(gw * 24 / 34), bh = Math.round(gh * 13.19 / 22);
   const bx = Math.round((gw - bw) / 2), by = Math.round((gh - bh) / 2);
-  const S = 48; // 取邊緣 48px 的色帶向外拉伸
-  // 上／下環（只取中央寬度那段，角落留給左右環）
-  g.drawImage(img, 0, 0, iw, S, bx, 0, bw, by);
-  g.drawImage(img, 0, ih - S, iw, S, bx, by + bh, bw, gh - by - bh);
-  // 左／右環
-  g.drawImage(img, 0, 0, S, ih, 0, by, bx, bh);
-  g.drawImage(img, iw - S, 0, S, ih, bx + bw, by, gw - bx - bw, bh);
-  // 四角填角落色（取角落 48x48 的平均色近似）
-  g.drawImage(img, 0, 0, S, S, 0, 0, bx, by);
-  g.drawImage(img, iw - S, 0, S, S, bx + bw, 0, gw - bx - bw, by);
-  g.drawImage(img, 0, ih - S, S, S, 0, by + bh, bx, gh - by - bh);
-  g.drawImage(img, iw - S, ih - S, S, S, bx + bw, by + bh, gw - bx - bw, gh - by - bh);
+  const scale = Math.max(gw / iw, gh / ih);
+  const dw = iw * scale, dh = ih * scale;
+  try { g.filter = 'blur(18px)'; } catch (e) {}
+  g.drawImage(img, (gw - dw) / 2, (gh - dh) / 2, dw, dh);
+  try { g.filter = 'none'; } catch (e) {}
   // 中央照原圖比例（跟棋盤平面的貼圖完全對齊）
   g.drawImage(img, bx, by, bw, bh);
-  // 整張輕微模糊，把色帶與中央的接縫化開（中央反正被棋盤蓋住）
-  try { g.filter = 'blur(3px)'; g.drawImage(c, 0, 0); g.filter = 'none'; } catch (e) {}
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// 棋盤邊緣羽化：alphaMap 四邊由白漸黑，棋盤圖的矩形邊緣溶進底板
+// 底板邊緣淡出：中央不透明、四邊向外漸漸透明，底板自己的矩形外框
+// 也溶進背景，不再是一條直線。淡出帶從棋盤邊緣外側開始（棋盤佔底板
+// 中央約 71% 寬、60% 高），所以棋盤區完全不受影響。
+// 第一版淡出帶太窄（左右 100px、上下 80px），拉遠看底板外框還是
+// 一條直線；加寬到左右 170px、上下 140px，曲線再放緩。
+function groundFadeAlphaTexture(){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 332;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 332);
+  const fx = 170, fyTop = 140, fyBot = 190; // 淡出帶寬度（棋盤邊緣在左右 75px、上下 66px 處）
+  // 下緣（近鏡頭那側）霧最少、線最明顯，淡出帶再加寬
+  let gr;
+  function edgeFade(x0, y0, x1, y1, w, h){
+    gr = g.createLinearGradient(x0, y0, x1, y1);
+    gr.addColorStop(0, '#000'); gr.addColorStop(0.35, '#2a2a2a');
+    gr.addColorStop(0.7, '#bbb'); gr.addColorStop(1, '#fff');
+    g.fillStyle = gr; g.fillRect(x0, y0, w, h);
+  }
+  edgeFade(0, 0, 0, fyTop, 512, fyTop);          // 上
+  edgeFade(0, 332, 0, 332 - fyBot, 512, fyBot);  // 下
+  edgeFade(0, 0, fx, 0, fx, 332);                // 左
+  edgeFade(512, 0, 512 - fx, 0, fx, 332);        // 右
+  return new THREE.CanvasTexture(c);
+}
+
+// 棋盤邊緣羽化：alphaMap 四邊由白漸黑，棋盤圖的矩形邊緣溶進底板。
+// 羽化帶加寬到 64px（約 3 個單位），舊的 30px 太窄，邊緣還是一條線。
 function featherAlphaTexture(){
   const c = document.createElement('canvas'); c.width = 512; c.height = 282;
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 282);
-  const f = 30;
+  const f = 96; // 羽化帶寬（約 4.5 個單位），舊的 64 還看得出棋盤邊緣的線
   let gr;
-  gr = g.createLinearGradient(0, 0, 0, f);
-  gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff');
-  g.fillStyle = gr; g.fillRect(0, 0, 512, f);
-  gr = g.createLinearGradient(0, 282, 0, 282 - f);
-  gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff');
-  g.fillStyle = gr; g.fillRect(0, 282 - f, 512, f);
-  gr = g.createLinearGradient(0, 0, f, 0);
-  gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff');
-  g.fillStyle = gr; g.fillRect(0, 0, f, 282);
-  gr = g.createLinearGradient(512, 0, 512 - f, 0);
-  gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff');
-  g.fillStyle = gr; g.fillRect(512 - f, 0, f, 282);
+  function edgeFade(x0, y0, x1, y1, w, h){
+    gr = g.createLinearGradient(x0, y0, x1, y1);
+    gr.addColorStop(0, '#000'); gr.addColorStop(0.5, '#777'); gr.addColorStop(1, '#fff');
+    g.fillStyle = gr; g.fillRect(x0, y0, w, h);
+  }
+  edgeFade(0, 0, 0, f, 512, f);
+  edgeFade(0, 282, 0, 282 - f, 512, f);
+  edgeFade(0, 0, f, 0, f, 282);
+  edgeFade(512, 0, 512 - f, 0, f, 282);
   return new THREE.CanvasTexture(c);
+}
+
+// 水彩雲朵貼圖：一簇柔和雲霧，邊緣完全透明，拿來鋪在棋盤／底板四邊，
+// 把矩形邊界暈開。底部帶一點藍灰，讓雲有水彩的層次。
+function cloudTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const puffs = [
+    [128, 150, 78], [82, 160, 55], [176, 158, 58], [108, 118, 52],
+    [152, 112, 46], [66, 128, 38], [192, 126, 40], [128, 88, 34],
+  ];
+  puffs.forEach(([x, y, r]) => {
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, 'rgba(255,255,255,0.85)');
+    grad.addColorStop(0.6, 'rgba(255,255,255,0.45)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  });
+  const shade = g.createRadialGradient(128, 195, 10, 128, 195, 115);
+  shade.addColorStop(0, 'rgba(185,200,220,0.18)');
+  shade.addColorStop(1, 'rgba(185,200,220,0)');
+  g.fillStyle = shade; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// 天空漸層背景：上淡藍、下暖白，取代單色底；霧的顏色仍用邊緣實測色，
+// 遠處底板溶進去時色調一致。
+function skyGradientTexture(base){
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  const top = base.clone().lerp(new THREE.Color(0xffffff), 0.45);
+  const bot = base.clone().lerp(new THREE.Color(0xf6e8cf), 0.35);
+  grad.addColorStop(0, '#' + top.getHexString());
+  grad.addColorStop(0.55, '#' + base.getHexString());
+  grad.addColorStop(1, '#' + bot.getHexString());
+  g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// 固定種子的亂數：雲的位置每個人開都一樣，不會每次重整換位置
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
 }
 
 // 取圖四個角落的平均色（背景／霧的實測天色）
@@ -251,10 +315,10 @@ export function init3D(){
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  // 底色先用棋盤圖邊緣的實測天色（淡藍 #c9d6e2），圖載好後再用實測值微調；
-  // 截圖裡三層分界生硬，就是粉紅底＋米色底板跟棋盤圖的顏色對不上
-  scene.background = new THREE.Color(0xc9d6e2);
-  scene.fog = new THREE.Fog(0xc9d6e2, 26, 60);
+  // 背景先用棋盤圖邊緣的實測天色（淡藍 #c9d6e2）做的天空漸層，
+  // 圖載好後再用實測值微調；單色底＋硬邊底板就是截圖裡三層分界的來源
+  scene.background = skyGradientTexture(new THREE.Color(0xc9d6e2));
+  scene.fog = new THREE.Fog(0xc9d6e2, 22, 55); // 霧拉近一點，遠處底板邊緣再溶進去一些
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
 
   scene.add(new THREE.HemisphereLight(0xfff0f5, 0xe8dcc8, 0.95));
@@ -269,13 +333,14 @@ export function init3D(){
   // ---- 棋盤：正式版同一張水彩圖當貼圖（光影已烘焙在圖裡） ----
   // 三層融成一張畫：底板＝棋盤圖向外暈開的延展、背景＝圖邊緣的實測天色、
   // 棋盤邊緣再羽化溶進底板。圖載好前底板先用實測天色佔位，不閃粉紅。
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0xc9d6e2, roughness: 1 });
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0xc9d6e2, roughness: 1,
+    transparent: true, alphaMap: groundFadeAlphaTexture() });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(34, 22), groundMat);
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.14; ground.receiveShadow = true;
   scene.add(ground);
   function applyBoardArt(source){
     const edge = sampleEdgeColor(source);
-    scene.background = edge; scene.fog.color.copy(edge);
+    scene.background = skyGradientTexture(edge); scene.fog.color.copy(edge);
     const gt = makeExtendedGroundTexture(source, 1024, 664);
     gt.anisotropy = renderer.capabilities.getMaxAnisotropy();
     groundMat.map = gt;
@@ -306,6 +371,58 @@ export function init3D(){
       transparent: true, alphaMap: featherAlphaTexture() }));
   board.rotation.x = -Math.PI / 2; board.position.y = -0.05; board.receiveShadow = true;
   scene.add(board);
+
+  // ---- 最外圍雲朵：沿棋盤四邊＋底板四邊鋪兩圈柔和雲霧，把矩形邊界暈開 ----
+  // 棋盤是 24x13.19（x ±12、z ±6.6），底板 34x22（x ±17、z ±11）。
+  // 內圈雲壓在棋盤邊線上（只探進棋盤不到半個單位，不蓋格子），
+  // 外圈雲在底板邊緣之外、更大更淡，連底板自己的外框一起溶進天空。
+  // 雲是平貼在地面上的水彩雲，跟畫裡的雲同一語彙；位置固定種子亂數，每次開都一樣。
+  const cloudTex = cloudTexture();
+  const cloudRng = mulberry32(20261204);
+  function addCloud(x, z, size, opacity){
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size * 0.72),
+      new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, depthWrite: false, opacity }));
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = cloudRng() * Math.PI;
+    m.position.set(x, 0.06 + cloudRng() * 0.12, z);
+    scene.add(m);
+  }
+  for (let i = 0; i < 28; i++){
+    const side = i % 4;
+    let x, z;
+    const off = 1.2 + cloudRng() * 1.0;
+    if (side === 0){ x = -12 + cloudRng() * 24; z = -6.6 - off; }
+    else if (side === 1){ x = -12 + cloudRng() * 24; z = 6.6 + off; }
+    else if (side === 2){ z = -6.6 + cloudRng() * 13.2; x = -12 - off; }
+    else { z = -6.6 + cloudRng() * 13.2; x = 12 + off; }
+    addCloud(x, z, 3.5 + cloudRng() * 2, 0.5 + cloudRng() * 0.3);
+  }
+  for (let i = 0; i < 18; i++){
+    const side = i % 4;
+    let x, z;
+    if (side === 0){ x = -18 + cloudRng() * 36; z = -11 - cloudRng() * 2.5; }
+    else if (side === 1){ x = -18 + cloudRng() * 36; z = 11 + cloudRng() * 2.5; }
+    else if (side === 2){ z = -12 + cloudRng() * 24; x = -17 - cloudRng() * 2.5; }
+    else { z = -12 + cloudRng() * 24; x = 17 + cloudRng() * 2.5; }
+    addCloud(x, z, 7 + cloudRng() * 4, 0.35 + cloudRng() * 0.25);
+  }
+  // 壓線雲：雲心直接坐在底板外框線上（x ±17、z ±11），一半在板內一半在板外，
+  // 把底板外框的直線從中間截斷；只放左右與上下四邊的中段，角落已有大雲
+  for (let i = 0; i < 16; i++){
+    const side = i % 4;
+    let x, z;
+    if (side === 0){ x = -15 + cloudRng() * 30; z = -11; }
+    else if (side === 1){ x = -15 + cloudRng() * 30; z = 11; }
+    else if (side === 2){ z = -9 + cloudRng() * 18; x = -17; }
+    else { z = -9 + cloudRng() * 18; x = 17; }
+    addCloud(x, z, 8 + cloudRng() * 4, 0.4 + cloudRng() * 0.25);
+  }
+  // 四角再補幾朵大的淡雲，角落的直角最容易看出來
+  [[-19, -13], [19, -13], [-19, 13], [19, 13]].forEach(([x, z]) => {
+    addCloud(x + (cloudRng() - 0.5) * 2, z + (cloudRng() - 0.5) * 2,
+      8 + cloudRng() * 3, 0.3 + cloudRng() * 0.2);
+  });
 
   // ---- 格子：低圓頂水彩鵝卵石（平面 UV＋暈染貼圖），不是亮面球體 ----
   const glowTex = glowTexture();
