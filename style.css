@@ -3885,3 +3885,121 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
 .space:not(.god):not(.trial):not(.start):not(.goal) .space-icon svg{
   filter:drop-shadow(0 2px 3px rgba(90,50,70,.22));
 }
+
+/* ==============================
+   GENSHIN 蒙德換皮（genshin 分支，外觀 only）
+   架構、邏輯、功能全部不動；只改顏色、底圖、格子、按鈕。
+   放在檔案最後，同權重後勝；舊的 !important 透明格規則用 !important 蓋回來。
+   ============================== */
+
+/* 整頁背景：蒙德風景（JS 把 BG_SKY_DATA_URI 設到 body） */
+body{background-size:cover;background-position:center top;background-attachment:fixed;}
+
+/* ---------- 頂列 ---------- */
+.topBar{background:linear-gradient(180deg,rgba(255,251,240,.92),rgba(232,244,242,.88));box-shadow:0 8px 24px rgba(23,110,110,.16);border-bottom:2px solid rgba(201,162,39,.6);}
+.titleArea h1{color:#14655c;}
+.subtitle{color:#4a7a72;}
+#turnPanel{background:rgba(255,255,255,.65);border:1.5px solid rgba(23,110,110,.4);box-shadow:0 8px 20px rgba(23,110,110,.12);}
+.label{color:#4a7a72;}
+#currentTeam{color:#14655c;}
+
+/* ---------- 格子：實心白石＋金邊（把透明格蓋回來） ---------- */
+.space{
+  background:linear-gradient(165deg,#fffdf4,#f2e8cd) !important;
+  border:2px solid #c9a227 !important;
+  box-shadow:inset 0 3px 6px rgba(255,255,255,.9), inset 0 -4px 8px rgba(160,130,60,.16), 0 10px 0 #a08a6a, 0 16px 20px rgba(0,0,0,.18) !important;
+  transform:rotate(var(--tile-rot,0deg)) translateZ(12px) scale(var(--tile-scale,1));
+}
+.space:hover{transform:rotate(var(--tile-rot,0deg)) translateZ(12px) scale(var(--tile-scale,1)) scale(1.04);}
+.space.active{
+  transform:rotate(var(--tile-rot,0deg)) translateZ(12px) scale(var(--tile-scale,1)) scale(1.08);
+  box-shadow:0 0 0 3px rgba(255,215,0,.9), 0 0 32px rgba(255,200,60,.85), 0 0 16px rgba(255,255,255,.9), 0 10px 0 #a08a6a, 0 16px 20px rgba(0,0,0,.18) !important;
+}
+/* 格子底色依類型微調 */
+.space.love{background:linear-gradient(165deg,#fffdf4,#f6ecd2) !important;}
+.space.memory{background:linear-gradient(165deg,#eef7f5,#d8ebe7) !important;}
+.space.fun{background:linear-gradient(165deg,#fdf6dd,#f3e3ac) !important;}
+.space.gift{background:linear-gradient(165deg,#f2fbf0,#dcefd8) !important;}
+.space.god{
+  background:linear-gradient(165deg,#fffbe0,#ffe89a 45%,#ffd24d 75%,#f5b81e) !important;
+  border-color:rgba(180,130,20,.55) !important;
+  box-shadow:inset 0 3px 6px rgba(255,255,255,.85), inset 0 -4px 8px rgba(180,130,20,.25), 0 0 24px rgba(255,210,80,.7), 0 10px 0 #b8892a, 0 16px 20px rgba(0,0,0,.16) !important;
+}
+.space.trial{
+  background:linear-gradient(165deg,#3a3a3a,#1a1a1a 60%,#000) !important;
+  border-color:rgba(0,0,0,.6) !important;
+  box-shadow:inset 0 3px 5px rgba(255,255,255,.25), inset 0 -4px 8px rgba(0,0,0,.5), 0 10px 0 #000, 0 16px 18px rgba(0,0,0,.2) !important;
+}
+.space.start{background:linear-gradient(160deg,#3db5a5,#1d7a6e) !important;border-color:rgba(255,255,255,.55) !important;}
+.space.goal{background:linear-gradient(160deg,#ffe89a,#f5b81e) !important;border-color:rgba(180,130,20,.55) !important;}
+
+/* 數字：金色大字；名稱：青底白字小牌 */
+.space-num{font-size:20px;line-height:24px;color:#a67c1a !important;background:transparent !important;border:none !important;box-shadow:none !important;text-shadow:0 1px 2px rgba(255,255,255,.9);}
+.space-name{font-size:14px;font-weight:800;color:#fff !important;background:rgba(23,110,110,.92) !important;padding:3px 10px !important;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.18);text-shadow:none;}
+.space-icon{width:40px;height:40px;}
+.space.god .space-num{color:#8a6d1f !important;}
+.space.god .space-name{background:rgba(138,109,31,.92) !important;color:#fff !important;}
+.space.trial .space-num{color:#e8edf3 !important;text-shadow:0 1px 3px rgba(0,0,0,.5);}
+.space.trial .space-name{background:rgba(30,40,55,.75) !important;color:#e8edf3 !important;}
+.space.start .space-name,.space.goal .space-name{background:rgba(255,255,255,.22) !important;color:#fff !important;}
+
+/* ---------- 側欄 ---------- */
+.card{background:#fffdf6;border:1.5px solid #d9c98a;box-shadow:0 10px 22px rgba(60,50,20,.14);}
+.card h2{color:#14655c;}
+.teamCountBtn{border-color:#bfe3dc;color:#14655c;}
+.teamCountBtn:hover:not(:disabled){background:#eaf6f3;border-color:#2a9d8f;}
+.teamCountLabel{color:#4a7a72;}
+.teamCountLabel strong{color:#14655c;}
+
+/* ---------- 按鈕 ---------- */
+button{background:linear-gradient(135deg,#2a9d8f,#1d7a6e);box-shadow:0 8px 18px rgba(29,122,110,.35);}
+#rollBtn{border:2px solid #c9a227;}
+#nextBtn,#countdownBtn,#undoBtn,#winnerBtn{background:#fff;color:#14655c;border:2px solid #bfe3dc;box-shadow:none;}
+
+/* ---------- 骰子：白底金邊＋青點 ---------- */
+.face{border:3px solid #c9a227;}
+.face-1 .pip{background:#1d7a6e;}
+.pip{background:#2b4a45;}
+
+/* ---------- 起始畫面 ---------- */
+#startScreen{background-color:#dcefe8;background-position:center 30%;}
+.startBtn.primary{background:linear-gradient(135deg,#2a9d8f,#1d7a6e);box-shadow:0 6px 20px rgba(29,122,110,.45),0 2px 0 rgba(0,0,0,.08);border:2px solid #c9a227;}
+.startBtn.primary:hover{box-shadow:0 8px 26px rgba(29,122,110,.55),0 2px 0 rgba(0,0,0,.08);}
+.startBtn.ghost{color:#14655c;background:rgba(255,253,246,.9);}
+.howToCard{background:linear-gradient(180deg,#fffdf6,#eaf6f3);color:#234a44;}
+.howToCard h2{color:#14655c;}
+
+/* ---------- 花瓣 → 蒲公英 ---------- */
+.petal{border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.55) 45%,rgba(255,255,255,0) 70%);box-shadow:0 0 10px rgba(255,255,255,.7);}
+
+/* ---------- 得分飄字 ---------- */
+.score-float{color:#c9a227;text-shadow:0 2px 8px rgba(201,162,39,.5),0 0 2px #fff;}
+
+/* D17 水彩徽章規則（.space:not(...) 高權重 !important）在上面；
+   蒙德版要用同樣權重蓋回來，否則一般格的數字還是小金 pill、名字還是深紅字。 */
+.space:not(.god):not(.trial):not(.start):not(.goal) .space-num{
+  font-size:20px !important;
+  line-height:24px !important;
+  color:#a67c1a !important;
+  background:transparent !important;
+  border:none !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  text-shadow:0 1px 2px rgba(255,255,255,.9) !important;
+  padding:0 7px !important;
+  min-width:22px !important;
+  height:auto !important;
+}
+.space:not(.god):not(.trial):not(.start):not(.goal) .space-name{
+  color:#fff !important;
+  background:rgba(23,110,110,.92) !important;
+  font-size:14px !important;
+  letter-spacing:0 !important;
+  padding:3px 10px !important;
+  border-radius:999px;
+  box-shadow:0 1px 4px rgba(0,0,0,.18);
+  text-shadow:none !important;
+}
+
+/* 音樂鈕有自己的 #musicBtn 粉紅規則（ID 權重高於通用 button），要單獨蓋掉 */
+#musicBtn{background:linear-gradient(135deg,#2a9d8f,#1d7a6e);border:2px solid #c9a227;box-shadow:0 8px 18px rgba(29,122,110,.35);}

@@ -805,6 +805,9 @@ div.style.width  = sh.len + "px";
 div.style.height = sh.wid + "px";
 div.style.setProperty("--tile-rot", space.rot + "deg");
 div.style.setProperty("--tile-rot-neg", (-space.rot) + "deg");
+// Genshin：遠近透視（外觀）——棋盤上方的格子（遠）略小，下方（近）正常；內外圈同高度一樣大
+const yNorm = Math.min(1, Math.max(0, (space.y - 302) / (1291 - 302)));
+div.style.setProperty("--tile-scale", (0.88 + 0.12 * yNorm).toFixed(3));
 
 if(isStart){
 
@@ -3031,6 +3034,13 @@ teams.forEach((team,index)=>{
     if(!screen) return;
     if(typeof START_SCREEN_IMG_DATA_URI !== "undefined"){
         screen.style.backgroundImage = 'url("' + START_SCREEN_IMG_DATA_URI + '")';
+    }
+    // Genshin：整頁背景換成蒙德風景（外觀）
+    if(typeof BG_SKY_DATA_URI !== "undefined"){
+        document.body.style.backgroundImage = 'url("' + BG_SKY_DATA_URI + '")';
+        document.body.style.backgroundSize = "cover";
+        document.body.style.backgroundPosition = "center top";
+        document.body.style.backgroundAttachment = "fixed";
     }
     const continueBtn = document.getElementById("startContinueBtn");
     const newBtn = document.getElementById("startNewBtn");
