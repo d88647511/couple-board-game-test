@@ -1,0 +1,1 @@
+{"database":{"rules":"database.rules.json"},"hosting":{"ignore":["firebase.json","database.rules.json","server.py",".git/**"],"public":"."}}

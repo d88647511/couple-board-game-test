@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>💕 夫妻人生旅程</title>
+
+    <link rel="stylesheet" href="style.css?v=55">
+    <link rel="stylesheet" href="responsive.css?v=2">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <!-- 3D 版：Three.js 走本地 vendor（不用 CDN），board3d.js 用這個 importmap -->
+    <script type="importmap">
+    {"imports":{"three":"./vendor/three.module.js"}}
+    </script>
+</head>
+
+<body>
+    <!-- D1/D7：連線狀態橫幅（平時 hidden；載入失敗或斷線時由 JS 顯示） -->
+    <div id="connBanner" class="conn-banner" hidden role="alert"></div>
+    <div class="drift-cloud c1" aria-hidden="true"></div>
+    <div class="drift-cloud c2" aria-hidden="true"></div>
+    <div class="drift-cloud c3" aria-hidden="true"></div>
+
+<div id="background-hearts"></div>
+
+<header class="topBar">
+
+    <div class="couple-avatar" aria-hidden="true"></div>
+
+    <div class="titleArea">
+
+        <h1>💕 夫妻人生旅程 💕</h1>
+
+        <div class="subtitle">
+            Couple Board Game
+        </div>
+
+    </div>
+
+    <div id="turnPanel">
+
+        <div class="label">
+            目前隊伍
+        </div>
+
+        <div id="currentTeam">
+            第一隊
+        </div>
+
+    </div>
+
+    <!-- 3D 版畫質選單（只有 3D 模式成功啟動才顯示，2D 退回時保持隱藏） -->
+    <div id="qualityWrap" hidden>
+        <label for="qualitySel">畫質</label>
+        <select id="qualitySel">
+            <option value="auto" selected>自動</option>
+            <option value="high">高</option>
+            <option value="medium">中</option>
+            <option value="low">低</option>
+        </select>
+        <button type="button" id="camHomeBtn" title="回到全景">全景</button>
+        <span id="fpsBadge">-- FPS</span>
+    </div>
+
+</header>
+
+<main>
+
+<section id="boardSection">
+
+<div id="boardViewport">
+
+<!-- 3D 棋盤畫布（2026-12-04）：WebGL 可用時由 board3d.js 渲染，取代 2D 棋盤視覺；
+     WebGL 不可用時保持隱藏，2D 版照常玩 -->
+<div id="board3d" aria-hidden="true"></div>
+
+<div id="boardContainer">
+
+<div id="boardTilt">
+<img id="boardImg" alt="" aria-hidden="true">
+
+
+
+
+
+
+
+<svg id="roadLayer"></svg>
+
+<svg id="boardArt" viewBox="0 0 2400 1650" aria-hidden="true"></svg>
+
+<div id="board">
+
+<!-- S 型蜿蜒道路的旅程事件站，由 JS 依道路座標建立 -->
+
+</div>
+
+<svg id="starLayer"></svg>
+
+<div id="pieceLayer">
+
+<div class="piece red" id="piece0">
+    <div class="piece-ring"></div>
+    <div class="piece-shadow"></div>
+    <div class="piece-figure">
+        <div class="piece-doll">
+            <img class="piece-img frame-a" alt="">
+            <img class="piece-img frame-b" alt="">
+        </div>
+    </div>
+</div>
+
+<div class="piece blue" id="piece1">
+    <div class="piece-ring"></div>
+    <div class="piece-shadow"></div>
+    <div class="piece-figure">
+        <div class="piece-doll">
+            <img class="piece-img frame-a" alt="">
+            <img class="piece-img frame-b" alt="">
+        </div>
+    </div>
+</div>
+
+<div class="piece green" id="piece2">
+    <div class="piece-ring"></div>
+    <div class="piece-shadow"></div>
+    <div class="piece-figure">
+        <div class="piece-doll">
+            <img class="piece-img frame-a" alt="">
+            <img class="piece-img frame-b" alt="">
+        </div>
+    </div>
+</div>
+
+<div class="piece yellow" id="piece3">
+    <div class="piece-ring"></div>
+    <div class="piece-shadow"></div>
+    <div class="piece-figure">
+        <div class="piece-doll">
+            <img class="piece-img frame-a" alt="">
+            <img class="piece-img frame-b" alt="">
+        </div>
+    </div>
+</div>
+
+<div class="piece purple" id="piece4">
+    <div class="piece-ring"></div>
+    <div class="piece-shadow"></div>
+    <div class="piece-figure">
+        <div class="piece-doll">
+            <img class="piece-img frame-a" alt="">
+            <img class="piece-img frame-b" alt="">
+        </div>
+    </div>
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+<div id="petalLayer"></div>
+
+</div>
+
+</section>
+
+<aside id="rightPanel">
+
+<div class="card">
+
+<h2>
+隊伍設定
+<button type="button" id="qrOpenBtn" class="qrMiniBtn" title="掃碼作答">
+<span class="qrBox qrMiniBox" id="qrMini"><span class="qrHeart">♥</span></span>
+<span class="qrMiniLabel">掃碼作答</span>
+</button>
+</h2>
+
+<div class="teamCountRow">
+<button type="button" id="teamCountMinus" class="teamCountBtn">−</button>
+<span class="teamCountLabel">隊伍 <strong id="teamCountNum">2</strong></span>
+<button type="button" id="teamCountPlus" class="teamCountBtn">＋</button>
+</div>
+
+<div class="teamInput" id="teamRow0">
+
+    <span class="dot red"></span>
+
+    <input
+        id="team0"
+        type="text"
+        value="第一隊">
+
+    <span class="teamScore" id="teamScore0">
+        0
+    </span>
+
+</div>
+
+<div class="teamInput" id="teamRow1">
+
+<span class="dot blue"></span>
+
+<input
+id="team1"
+type="text"
+value="第二隊">
+<span class="teamScore" id="teamScore1">0</span>
+
+</div>
+
+<div class="teamInput" id="teamRow2">
+
+<span class="dot green"></span>
+
+<input
+id="team2"
+type="text"
+value="第三隊">
+<span class="teamScore" id="teamScore2">0</span>
+
+</div>
+
+<div class="teamInput" id="teamRow3">
+
+<span class="dot yellow"></span>
+
+<input
+id="team3"
+type="text"
+value="第四隊">
+<span class="teamScore" id="teamScore3">0</span>
+
+</div>
+
+<div class="teamInput" id="teamRow4">
+
+<span class="dot purple"></span>
+
+<input
+id="team4"
+type="text"
+value="第五隊">
+<span class="teamScore" id="teamScore4">0</span>
+
+</div>
+<button type="button" id="musicBtn">🎵 播放音樂</button>
+
+</div>
+
+<div class="card">
+
+<h2>
+🎲 骰子
+</h2>
+
+<div id="dice" data-face="1">
+    <div id="diceCube">
+        <div class="face face-1"><span class="pip c"></span></div>
+        <div class="face face-2"><span class="pip tl"></span><span class="pip br"></span></div>
+        <div class="face face-3"><span class="pip tl"></span><span class="pip c"></span><span class="pip br"></span></div>
+        <div class="face face-4"><span class="pip tl"></span><span class="pip tr"></span><span class="pip bl"></span><span class="pip br"></span></div>
+        <div class="face face-5"><span class="pip tl"></span><span class="pip tr"></span><span class="pip c"></span><span class="pip bl"></span><span class="pip br"></span></div>
+        <div class="face face-6"><span class="pip tl"></span><span class="pip tr"></span><span class="pip ml"></span><span class="pip mr"></span><span class="pip bl"></span><span class="pip br"></span></div>
+    </div>
+</div>
+
+<button type="button" id="rollBtn">🎲 擲骰</button>
+
+<button type="button" id="nextBtn">
+
+➡ 下一隊
+
+</button>
+
+<button type="button" id="countdownBtn">
+
+⏱ 開始作答
+
+</button>
+
+<button type="button" id="undoBtn">
+↩️ 上一步
+</button>
+<button type="button" id="winnerBtn">
+🏆 總分結算
+</button>
+
+
+</div>
+
+<div class="card">
+
+<h2>
+
+💕 題目
+
+</h2>
+
+<div id="questionBox">
+
+按下擲骰開始遊戲
+
+</div>
+
+<button type="button" id="showQuestionBtn">📖 顯示題目</button>
+
+</div>
+
+<!-- 計分卡已隱藏（2026-12-02）：分數改看隊伍設定列的 teamScore；#scoreBoard 留在 DOM 是因為 script.js 仍會更新 score/scoreName/scoreRow，刪掉會報錯。開始作答/上一步/總分結算已移到骰子卡。 -->
+<div class="card" style="display:none">
+
+<h2>
+
+🏆 計分
+
+</h2>
+
+<div id="scoreBoard">
+
+<div class="scoreRow" id="scoreRow0">
+
+<span id="scoreName0">
+
+第一隊
+
+</span>
+
+<span id="score0">
+
+0
+
+</span>
+
+</div>
+
+<div class="scoreRow" id="scoreRow1">
+
+<span id="scoreName1">
+
+第二隊
+
+</span>
+
+<span id="score1">
+
+0
+
+</span>
+
+</div>
+
+<div class="scoreRow" id="scoreRow2">
+
+<span id="scoreName2">
+
+第三隊
+
+</span>
+
+<span id="score2">
+
+0
+
+</span>
+
+</div>
+
+<div class="scoreRow" id="scoreRow3">
+
+<span id="scoreName3">
+
+第四隊
+
+</span>
+
+<span id="score3">
+
+0
+
+</span>
+
+</div>
+
+<div class="scoreRow" id="scoreRow4">
+
+<span id="scoreName4">
+
+第五隊
+
+</span>
+
+<span id="score4">
+
+0
+
+</span>
+
+</div>
+
+</div>
+
+</div>
+
+<div class="sideFoot">
+    <span class="sideFootBtn" id="rulesBtn">📋 規則</span>
+    <span class="sideFootBtn" id="homeBtn">🏠 返回大廳</span>
+</div>
+
+</aside>
+
+</main>
+
+<div id="countdownOverlay">
+
+<div id="countdownNumber">
+
+10
+
+</div>
+
+<div class="countdownProgress"><div id="countdownProgressFill"></div></div>
+
+<button type="button" id="cancelCountdownBtn">✕ 取消倒數</button>
+
+</div>
+<!-- =========================
+     題目全螢幕
+========================= -->
+
+<div id="questionOverlay">
+
+    <div id="questionCard">
+
+        <h2>💕 本回合題目</h2>
+
+        <div id="overlayQuestion">
+
+            題目
+
+        </div>
+
+        <div class="questionButtonArea">
+
+            <button type="button" id="startAnswerBtn">
+
+                ▶ 開始作答
+
+            </button>
+
+            <button type="button" id="correctBtn">
+
+                ✅ +1 分
+
+            </button>
+
+            <button type="button" id="excellentBtn">
+
+                🌟 +2 分
+
+            </button>
+
+            <button type="button" id="closeQuestionBtn">
+
+                ✖ 關閉
+
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+<!-- =========================
+     隨機事件彈窗（踩到事件格時顯示，按「知道了」後效果自動執行）
+========================= -->
+<div id="eventOverlay">
+    <div id="eventCard">
+        <h2>🎲 隨機事件</h2>
+        <div id="eventTitle">事件標題</div>
+        <div id="eventText">事件內容</div>
+        <div id="eventEffect">效果說明</div>
+        <div class="questionButtonArea">
+            <button type="button" id="eventCloseBtn">知道了</button>
+        </div>
+    </div>
+</div>
+<!-- 開場提示（C8）：開場全景期間顯示，點一下跳過 -->
+<div id="introHint">即將開始…（點一下跳過）</div>
+
+<audio id="bgm" src="bgm.mp3" loop preload="auto"></audio>
+
+<div id="winnerOverlay">
+
+    <div id="winnerTitle">
+        🏆 冠軍誕生 🏆
+    </div>
+
+    <div id="winnerName"></div>
+
+    <div id="winnerScore"></div>
+
+    <button type="button" id="closeWinner">
+        關閉
+    </button>
+
+</div>
+
+<div id="revealOverlay">
+    <div id="revealTitle">題目</div>
+    <div class="reveal-boards">
+        <div class="reveal-board">
+            <div class="reveal-who husband">💙 老公</div>
+            <div class="reveal-answer" id="revealHusband"></div>
+        </div>
+        <div class="reveal-board">
+            <div class="reveal-who wife">💖 老婆</div>
+            <div class="reveal-answer" id="revealWife"></div>
+        </div>
+    </div>
+    <button type="button" id="revealScoreBtn">💕 計分</button>
+    <button type="button" id="revealSkipBtn">⏭ 跳過計分／直接下一隊</button>
+</div>
+
+<div id="godOverlay">
+    <div class="god-glow"></div>
+    <div class="god-particles">
+        <span class="god-p" style="left:15%;animation-delay:0s"></span>
+        <span class="god-p" style="left:30%;animation-delay:.4s"></span>
+        <span class="god-p" style="left:48%;animation-delay:.8s"></span>
+        <span class="god-p" style="left:65%;animation-delay:.2s"></span>
+        <span class="god-p" style="left:82%;animation-delay:.6s"></span>
+        <span class="god-p" style="left:22%;animation-delay:1s"></span>
+        <span class="god-p" style="left:55%;animation-delay:1.2s"></span>
+        <span class="god-p" style="left:75%;animation-delay:.3s"></span>
+    </div>
+    <div class="god-center">
+        <div class="god-icon"></div>
+        <div class="god-phase1" style="opacity:1;transition:opacity .5s">✝️ 遇見神</div>
+        <div class="god-phase2" style="opacity:0;transition:opacity .5s">在婚姻旅程中，神與你們同行</div>
+    </div>
+</div>
+
+<div id="trialOverlay">
+    <div class="trial-fog"></div>
+    <div class="trial-fog trial-fog2"></div>
+    <div class="trial-lightning"></div>
+    <div class="trial-center">
+        <div class="trial-icon"></div>
+        <div class="trial-phase1" style="opacity:1;transition:opacity .5s">🌑 婚姻試煉</div>
+        <div class="trial-phase2" style="opacity:0;transition:opacity .5s">婚姻中會遇見風雨，但你們可以一起面對</div>
+    </div>
+</div>
+
+<div id="repairVerseOverlay">
+    <div class="rv-glow"></div>
+    <div class="rv-particles">
+        <span class="rv-p" style="left:12%;animation-delay:0s"></span>
+        <span class="rv-p" style="left:28%;animation-delay:.6s"></span>
+        <span class="rv-p" style="left:50%;animation-delay:1.2s"></span>
+        <span class="rv-p" style="left:72%;animation-delay:.3s"></span>
+        <span class="rv-p" style="left:88%;animation-delay:.9s"></span>
+    </div>
+    <div class="rv-card">
+        <div class="rv-verse" id="rvVerse"></div>
+        <div class="rv-ref" id="rvRef"></div>
+    </div>
+</div>
+
+<div id="trialFailOverlay">
+    <div class="tf-fog"></div>
+    <div class="tf-fog tf-fog2"></div>
+    <div class="tf-lightning"></div>
+    <div class="tf-center">
+        <div class="tf-icon"></div>
+        <div class="tf-phase1">🌧️ 試煉失敗</div>
+        <div class="tf-phase2">婚姻試煉失敗</div>
+    </div>
+</div>
+
+<div id="blessingLeadOverlay">
+    <div class="bl-glow"></div>
+    <div class="bl-particles">
+        <span class="bl-p" style="left:10%;animation-delay:0s"></span>
+        <span class="bl-p" style="left:25%;animation-delay:.5s"></span>
+        <span class="bl-p" style="left:42%;animation-delay:1s"></span>
+        <span class="bl-p" style="left:58%;animation-delay:.3s"></span>
+        <span class="bl-p" style="left:75%;animation-delay:.8s"></span>
+        <span class="bl-p" style="left:90%;animation-delay:1.3s"></span>
+    </div>
+    <div class="bl-text">神要在這段旅程中祝福你的婚姻。</div>
+</div>
+
+<div id="qrOverlay">
+<div id="qrCard">
+<button type="button" id="qrCloseBtn" aria-label="關閉">✕</button>
+<h2>💕 掃碼加入作答</h2>
+<div class="qrBox qrBigBox" id="qrBig"><span class="qrHeart qrHeartBig">♥</span></div>
+<div id="qrRoomCode">房間碼：----</div>
+<p class="qrHint">用手機掃描 QR Code，選隊伍和身分後開始作答</p>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<script src="qrcode.min.js?v=1"></script>
+<script src="god-sound-data.js?v=1"></script>
+<script src="trial-sound-data.js?v=1"></script>
+<script src="couple-data.js?v=1"></script>
+<script src="bg-data.js?v=1"></script>
+<!-- 起始介面（2026-12-02）：全螢幕標題畫面，底圖是水彩夫妻牽手圖（標題已在圖中） -->
+<div id="startScreen">
+    <div class="startBtns">
+        <button type="button" id="startContinueBtn" class="startBtn primary">▶ 繼續遊戲</button>
+        <button type="button" id="startNewBtn" class="startBtn primary">▶ 開始遊戲</button>
+        <button type="button" id="startHowBtn" class="startBtn ghost">📖 玩法說明</button>
+    </div>
+</div>
+
+<!-- 玩法說明 -->
+<div id="howToModal">
+    <div class="howToCard">
+        <h2>💕 玩法說明</h2>
+        <p>夫妻一起走完 31 格，抵達 <b>LOVE 終點</b>，分數最高的隊伍獲勝（同分並列冠軍）。</p>
+        <ul>
+            <li>1️⃣ <b>組隊</b>：夫妻各拿一支手機掃碼，選同一隊、不同身分（＋／－ 也可加隊）。</li>
+            <li>2️⃣ <b>擲骰</b>：輪流擲骰子，走到哪格就回答那格的問題。</li>
+            <li>3️⃣ <b>開始作答</b>：題目出現後，按「開始作答」把題目推到手機上。</li>
+            <li>4️⃣ <b>手機作答</b>：夫妻在手機上 20 秒內作答，兩人都答完會提前開獎。</li>
+            <li>5️⃣ <b>開獎</b>：同時亮出老公、老婆的答案。</li>
+            <li>6️⃣ <b>計分 → 下一隊</b>：主持人依回答給 +1 或 +2 分，再按「下一隊」。</li>
+            <li>✝️ <b>遇見神（金色格）</b>：回答一道開放問題，分享彼此的心意。</li>
+            <li>🌑 <b>婚姻試煉（黑色格）</b>：兩人合作完成一個小挑戰。</li>
+            <li>🔄 <b>重複事件格</b>：已經觸發過的事件格再踩到，多走一格。</li>
+        </ul>
+        <button type="button" id="howToCloseBtn" class="startBtn primary">知道了</button>
+    </div>
+</div>
+
+<script src="board-img-data.js?v=9"></script>
+<script src="pawn-data.js?v=4"></script>
+<script src="start-screen-data.js?v=2"></script>
+<script>
+// D1 保底看門狗：主程式模組（含本地 vendor Firebase SDK）若 6 秒內未設定 window.__cbgtReady，
+// 表示模組載入失敗，顯示紅色橫幅而非靜默停在開始畫面；script.js 載入後會自行清掉誤報。
+(function () {
+    var MSG = "⚠️ 無法連線到作答伺服器，請檢查網路；可改口頭作答繼續遊戲";
+    function show() { var b = document.getElementById("connBanner"); if (b) { b.textContent = MSG; b.hidden = false; } }
+    window.addEventListener("error", function (e) {
+        var f = (e.filename || "") + " " + (e.message || "");
+        if (/vendor|script\.js|firebase/i.test(f)) show();
+    }, true);
+    setTimeout(function () { if (!window.__cbgtReady) show(); }, 6000);
+})();
+</script>
+<script type="module" src="script.js?v=60"></script>
+</body>
+</html>

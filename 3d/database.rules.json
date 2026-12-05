@@ -1,0 +1,1 @@
+{"rules":{"host":{".read":true,".write":true},"remote":{".read":true,".write":true},"rooms":{".read":true,".write":true}}}

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>夫妻人生旅程 · 作答</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    background: linear-gradient(180deg, #ffeef3 0%, #fff7f9 45%, #ffeef3 100%);
+    color: #5b3a44;
+    min-height: 100dvh;
+    display: flex;
+    justify-content: center;
+  }
+  /* 漂浮愛心裝飾 */
+  .bg-hearts { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  .bg-hearts span { position: absolute; color: rgba(244, 114, 182, .28); font-size: 22px; animation: float 7s ease-in-out infinite; }
+  .bg-hearts span:nth-child(1) { top: 12%; left: 8%; animation-delay: 0s; }
+  .bg-hearts span:nth-child(2) { top: 28%; right: 10%; font-size: 16px; animation-delay: 1.2s; }
+  .bg-hearts span:nth-child(3) { top: 55%; left: 5%; font-size: 18px; animation-delay: 2.1s; }
+  .bg-hearts span:nth-child(4) { top: 72%; right: 7%; font-size: 26px; animation-delay: .6s; }
+  .bg-hearts span:nth-child(5) { top: 88%; left: 16%; font-size: 15px; animation-delay: 1.8s; }
+  .bg-hearts span:nth-child(6) { top: 40%; left: 42%; font-size: 14px; animation-delay: 2.8s; }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+
+  .phone { position: relative; z-index: 1; width: 100%; max-width: 480px; min-height: 100dvh; padding: 28px 24px 32px; display: flex; flex-direction: column; }
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  h1 { font-size: 30px; font-weight: 800; text-align: center; color: #7c3f4d; margin: 34px 0 28px; letter-spacing: 2px; }
+  .hint { text-align: center; color: #a97b86; font-size: 15px; margin-bottom: 10px; }
+
+  /* 隊伍下拉選單 */
+  label { display: block; font-size: 15px; font-weight: 700; color: #a97b86; margin: 6px 2px 8px; }
+  select {
+    width: 100%; appearance: none; -webkit-appearance: none;
+    background: #fff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a97b86' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 18px center;
+    border: none; border-radius: 20px; padding: 18px 48px 18px 20px;
+    font-size: 20px; font-weight: 700; color: #5b3a44;
+    box-shadow: 0 4px 16px rgba(244, 114, 182, .18); outline: none;
+  }
+  select:focus { box-shadow: 0 4px 16px rgba(244, 114, 182, .18), 0 0 0 3px rgba(244, 114, 182, .35); }
+
+  /* 身分按鈕 */
+  .role-row { display: flex; gap: 16px; margin-top: 26px; }
+  .role-btn {
+    flex: 1; border: none; border-radius: 22px; padding: 26px 0;
+    font-size: 26px; font-weight: 800; letter-spacing: 4px; color: #fff;
+    box-shadow: 0 4px 16px rgba(0,0,0,.10); cursor: pointer;
+    opacity: .55; transition: transform .12s, opacity .12s, box-shadow .12s;
+  }
+  .role-btn:active { transform: scale(.96); }
+  .role-btn.husband { background: linear-gradient(160deg, #a8c8e8, #7fb0dd); }
+  .role-btn.wife { background: linear-gradient(160deg, #f9a8c0, #f472b6); }
+  .role-btn.selected { opacity: 1; box-shadow: 0 6px 20px rgba(244, 114, 182, .35), 0 0 0 3px rgba(244, 114, 182, .55); }
+
+  /* 主按鈕 */
+  .primary-btn {
+    margin-top: auto; width: 100%; border: none; border-radius: 999px;
+    padding: 20px 0; font-size: 24px; font-weight: 800; letter-spacing: 6px; color: #fff;
+    background: linear-gradient(160deg, #f9a8d4, #ec4899);
+    box-shadow: 0 8px 22px rgba(236, 72, 153, .35); cursor: pointer;
+  }
+  .primary-btn:active { transform: scale(.98); }
+  .primary-btn:disabled { opacity: .45; box-shadow: none; cursor: not-allowed; }
+  .primary-btn.ghost {
+    background: #fff; color: #ec4899; border: 2px solid #f9a8d4;
+    box-shadow: none; font-size: 18px; letter-spacing: 2px; padding: 16px 0; margin-top: 18px;
+  }
+
+  /* 待機畫面 */
+  .who {
+    align-self: center; background: #fff; border: 1.5px solid #f9a8d4; color: #c25a7e;
+    font-size: 17px; font-weight: 700; border-radius: 999px; padding: 8px 20px; margin-top: 18px;
+  }
+  .big-heart { text-align: center; font-size: 96px; color: #f9a8d4; margin: 52px 0 8px; animation: heartbeat 1.6s ease-in-out infinite; }
+  @keyframes heartbeat { 0%,100% { transform: scale(1); } 25% { transform: scale(1.08); } 45% { transform: scale(1); } }
+  .standby-title { text-align: center; font-size: 34px; font-weight: 800; color: #5b3a44; letter-spacing: 4px; }
+  .standby-sub { text-align: center; color: #a97b86; font-size: 16px; margin-top: 14px; }
+  /* A7：待機畫面顯示目前輪到哪一隊 */
+  .standby-turn { text-align: center; color: #c25a7e; font-size: 17px; font-weight: 700; margin-top: 22px; }
+  .standby-note { text-align: center; color: #c9a3ad; font-size: 14px; margin-top: auto; padding-bottom: 6px; }
+
+  /* 作答畫面 */
+  .countdown {
+    width: 150px; height: 150px; margin: 22px auto 6px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fbcfe8, #f472b6 70%);
+    box-shadow: 0 10px 28px rgba(244, 114, 182, .4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 72px; font-weight: 800; color: #fff;
+  }
+  .countdown.low { background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 70%); animation: pulse .5s ease-in-out infinite alternate; }
+  /* A7：題目到達時閃一下（與 .low 的 pulse 共用 keyframes，不互相干擾） */
+  .countdown.flash { animation: pulse .45s ease-in-out 3 alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.05); } }
+  .question { text-align: center; font-size: 23px; font-weight: 800; line-height: 1.5; color: #5b3a44; margin: 18px 4px 22px; white-space: pre-line; }
+  textarea {
+    width: 100%; min-height: 150px; resize: none; border: none; border-radius: 22px;
+    background: #fff; box-shadow: 0 4px 16px rgba(244, 114, 182, .16);
+    padding: 20px; font-size: 19px; line-height: 1.6; color: #5b3a44; outline: none;
+    font-family: inherit;
+  }
+  textarea::placeholder { color: #c9a3ad; }
+  textarea:disabled { background: #fdf2f5; color: #a97b86; }
+  .submit-row { margin-top: 20px; }
+  .sent-msg {
+    display: none; text-align: center; margin-top: 20px; padding: 16px;
+    background: #fff; border-radius: 16px; color: #c25a7e; font-size: 18px; font-weight: 700;
+    box-shadow: 0 4px 16px rgba(244, 114, 182, .16);
+  }
+  .sent-msg.show { display: block; }
+
+  /* 時間到畫面 */
+  .timeup { text-align: center; margin-top: 90px; }
+  .timeup h2 { font-size: 36px; font-weight: 800; color: #5b3a44; letter-spacing: 4px; }
+  .timeup p { color: #a97b86; font-size: 17px; margin-top: 16px; line-height: 1.7; }
+
+  /* D1/D7：連線狀態橫幅（全版紅色，置頂；平時 hidden） */
+  .conn-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 999999; background: #d32f2f; color: #fff; font-size: 16px; font-weight: 700; line-height: 1.5; text-align: center; padding: 12px 16px; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+</style>
+</head>
+<body>
+<div class="bg-hearts" aria-hidden="true"><span>♥</span><span>♥</span><span>♥</span><span>♥</span><span>♥</span><span>♥</span></div>
+
+<div class="phone">
+  <!-- D1/D7：連線狀態橫幅（平時 hidden） -->
+  <div id="connBanner" class="conn-banner" hidden role="alert"></div>
+
+  <!-- 1. 選擇頁面 -->
+  <section id="screen-select" class="screen active">
+    <h1>選擇你的隊伍</h1>
+    <label for="teamSelect">隊伍</label>
+    <select id="teamSelect">
+      <option value="1">第一隊</option>
+      <option value="2">第二隊</option>
+      <option value="3">第三隊</option>
+      <option value="4">第四隊</option>
+      <option value="5">第五隊</option>
+    </select>
+    <div class="role-row">
+      <button class="role-btn husband" id="roleHusband" type="button">老公</button>
+      <button class="role-btn wife" id="roleWife" type="button">老婆</button>
+    </div>
+    <p class="hint" id="roleHint" style="margin-top:18px;">請先選老公或老婆</p>
+    <button class="primary-btn" id="joinBtn" type="button" disabled>加入遊戲</button>
+  </section>
+
+  <!-- 2. 待機畫面 -->
+  <section id="screen-standby" class="screen">
+    <div class="who" id="standbyWho">第一隊 · 老公</div>
+    <div class="big-heart">♥</div>
+    <div class="standby-title">等待題目…</div>
+    <p class="standby-sub">輪到你們時，題目會出現在這裡</p>
+    <p class="standby-turn" id="standbyTurn">等待主持人出題</p>
+    <p class="standby-note">請把手機放在身邊，不要關掉頁面</p>
+  </section>
+
+  <!-- 3. 作答頁面 -->
+  <section id="screen-answer" class="screen">
+    <div class="who" id="answerWho">第一隊 · 老公</div>
+    <div class="countdown" id="countdown">20</div>
+    <h2 class="question" id="questionText"></h2>
+    <textarea id="answerInput" placeholder="輸入你的答案…" maxlength="200"></textarea>
+    <div class="submit-row">
+      <button class="primary-btn" id="submitBtn" type="button">送出</button>
+    </div>
+    <div class="sent-msg" id="sentMsg">✓ 已送出，等另一半</div>
+  </section>
+
+  <!-- 4. 時間到 -->
+  <section id="screen-timeup" class="screen">
+    <div class="timeup">
+      <h2 id="timeupTitle">時間到</h2>
+      <p>答案已鎖定<br>等主持人開獎</p>
+    </div>
+    <button class="primary-btn ghost" id="backBtn" type="button">回到待機</button>
+  </section>
+
+</div>
+
+<script>
+// D1 保底看門狗：作答頁模組 6 秒內未設定 window.__answerReady 時顯示提示
+(function(){var MSG="⚠️ 無法連線到作答伺服器，請檢查網路；可改口頭作答繼續遊戲";function show(){var b=document.getElementById("connBanner");if(b){b.textContent=MSG;b.hidden=false;}}window.addEventListener("error",function(e){var f=(e.filename||"")+" "+(e.message||"");if(/vendor|firebase/i.test(f))show();},true);setTimeout(function(){if(!window.__answerReady)show();},6000);})();
+</script>
+<script type="module">
+import { initializeApp } from "./vendor/firebase-app.js";
+import { getDatabase, ref, set, get, onValue, onDisconnect } from "./vendor/firebase-database.js"; // D8: get 用於加入前讀取身分 claim
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBg-YvvfUNvJNDYlzyd2bA0MuWXotvz5sg",
+  authDomain: "couple-board-game.firebaseapp.com",
+  databaseURL: "https://couple-board-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "couple-board-game",
+  storageBucket: "couple-board-game.firebasestorage.app",
+  messagingSenderId: "133501507868",
+  appId: "1:133501507868:web:17396fe377a37fe83302d9"
+};
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+window.__answerReady = true; // D1：作答頁模組已載入，看門狗據此判斷
+
+// D2：伺服器時間校正（.info/serverTimeOffset；未讀到前 offset 為 0，先用本地時間當備援，不擋流程）
+var serverTimeOffset = 0;
+onValue(ref(db, ".info/serverTimeOffset"), function (snap) { var v = snap.val(); if (typeof v === "number") serverTimeOffset = v; }, function (err) { console.warn("讀取伺服器時間差失敗，改用本地時間", err); });
+function serverNow() { return Date.now() + serverTimeOffset; }
+
+// D7：連線狀態橫幅（與主遊戲共用同一套文案／樣式概念）
+var connBanner = document.getElementById("connBanner");
+function showConnBanner(msg) { if (!connBanner) return; connBanner.textContent = msg; connBanner.hidden = false; }
+function hideConnBanner() { if (!connBanner) return; connBanner.hidden = true; }
+onValue(ref(db, ".info/connected"), function (snap) { if (snap.val() === true) { hideConnBanner(); } else { showConnBanner("🔴 連線中斷：題目可能收不到，請檢查網路"); } }, function (err) { console.warn("連線狀態監聽失敗", err); showConnBanner("🔴 連線中斷：題目可能收不到，請檢查網路"); });
+window.addEventListener("offline", function () { showConnBanner("🔴 連線中斷：題目可能收不到，請檢查網路"); });
+window.addEventListener("online", function () { hideConnBanner(); });
+
+// 房間碼（由 QR 網址 ?room=XXXX 帶入）
+const ROOM = new URLSearchParams(location.search).get("room") || "";
+
+var screens = {
+  select: document.getElementById('screen-select'),
+  standby: document.getElementById('screen-standby'),
+  answer: document.getElementById('screen-answer'),
+  timeup: document.getElementById('screen-timeup')
+};
+var teamSelect = document.getElementById('teamSelect');
+var roleHusband = document.getElementById('roleHusband');
+var roleWife = document.getElementById('roleWife');
+var joinBtn = document.getElementById('joinBtn');
+var roleHint = document.getElementById('roleHint');
+var standbyWho = document.getElementById('standbyWho');
+var answerWho = document.getElementById('answerWho');
+var countdownEl = document.getElementById('countdown');
+var timeupTitle = document.getElementById('timeupTitle');
+var questionText = document.getElementById('questionText');
+var answerInput = document.getElementById('answerInput');
+var submitBtn = document.getElementById('submitBtn');
+var sentMsg = document.getElementById('sentMsg');
+var backBtn = document.getElementById('backBtn');
+
+// D8：裝置識別（每頁載入隨機產生，僅用於偵測「同隊同身分已有其他裝置加入」；
+// 不是強制鎖定，只是提醒＋確認，同一人換手機重加入也不會被擋住）
+var deviceId = "d-" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+var claimRef = null; // rooms/{room}/claims/{teamIdx}/{role}（加入時寫入，斷線自動清除）
+
+var role = null;             // 'husband' | 'wife'
+var teamIdx = 0;             // 0-4
+var joined = false;
+var currentQid = 0;
+var timerId = null;
+var submitted = false;
+
+// 沒有房間碼：請掃 QR 加入
+if (!ROOM) {
+  roleHint.textContent = '請用手機掃描大螢幕上的 QR Code 加入遊戲';
+  joinBtn.disabled = true;
+}
+
+function show(name) {
+  Object.keys(screens).forEach(function (k) { screens[k].classList.toggle('active', k === name); });
+  window.scrollTo(0, 0);
+}
+function teamName() { return ['第一隊','第二隊','第三隊','第四隊','第五隊'][teamIdx]; }
+function roleName() { return role === 'husband' ? '老公' : '老婆'; }
+function whoText() { return teamName() + ' · ' + roleName(); }
+
+function pickRole(r) {
+  role = r;
+  roleHusband.classList.toggle('selected', r === 'husband');
+  roleWife.classList.toggle('selected', r === 'wife');
+  if (ROOM) joinBtn.disabled = false;
+  roleHint.textContent = '已選擇：' + whoText();
+}
+roleHusband.addEventListener('click', function () { pickRole('husband'); });
+roleWife.addEventListener('click', function () { pickRole('wife'); });
+teamSelect.addEventListener('change', function () {
+  teamIdx = Number(teamSelect.value) - 1;
+  if (role) roleHint.textContent = '已選擇：' + whoText();
+});
+
+// 加入：寫入 Firebase（啟用隊伍＋在線狀態），開始監聽題目
+// D8：先讀一次 rooms/{room}/claims/{teamIdx}/{role}——若已被其他裝置佔用，
+// 提示「此身分已有裝置加入，請確認是否為同一人」，由使用者決定是否繼續（繼續則覆寫 claim；
+// 取消則回到選擇頁）。讀取失敗（例如斷線）不擋流程，直接加入。
+joinBtn.addEventListener('click', function () {
+  if (!role || !ROOM) return;
+  teamIdx = Number(teamSelect.value) - 1;
+  var cRef = ref(db, "rooms/" + ROOM + "/claims/" + teamIdx + "/" + role);
+  joinBtn.disabled = true;
+  roleHint.textContent = '檢查身分中…';
+  // D8：get() 斷線時可能一直等不到回應（不會 reject），所以加 2.5 秒保底——
+  // 逾時直接加入，不擋流程；正常連線時 get() 會先回來，保底不會觸發。
+  var claimSettled = false;
+  var claimTimer = setTimeout(function () { if (!claimSettled) { claimSettled = true; doJoin(cRef); } }, 2500);
+  get(cRef).then(function (snap) {
+    if (claimSettled) return;
+    clearTimeout(claimTimer);
+    var v = snap.val();
+    if (v && v.deviceId && v.deviceId !== deviceId) {
+      var ok = confirm('此身分已有裝置加入，請確認是否為同一人。\n按「確定」繼續加入（會接手此身分），按「取消」回到選擇頁。');
+      if (!ok) {
+        claimSettled = true;
+        joinBtn.disabled = false;
+        roleHint.textContent = '已取消加入，請確認身分後再加入';
+        return;
+      }
+    }
+    claimSettled = true;
+    doJoin(cRef);
+  }).catch(function (e) {
+    if (claimSettled) return;
+    claimSettled = true;
+    clearTimeout(claimTimer);
+    console.warn("身分檢查失敗，直接加入", e);
+    doJoin(cRef);
+  });
+});
+function doJoin(cRef) {
+  joinBtn.disabled = false;
+  claimRef = cRef;
+  // D8：寫入本裝置的 claim（斷線自動清除，同一人換手機重加入時舊 claim 不會永久卡住）
+  set(claimRef, { deviceId: deviceId, at: Date.now() }).catch(function (e) { console.warn("身分 claim 寫入失敗", e); });
+  onDisconnect(claimRef).remove();
+  joined = true;
+  standbyWho.textContent = whoText();
+  show('standby');
+
+  // 啟用隊伍（永久，斷線也不清除 → 大螢幕玩偶出現）
+  set(ref(db, "rooms/" + ROOM + "/teams/" + teamIdx + "/active"), true).catch(function (e) { console.warn("啟用隊伍失敗", e); });
+  // 在線狀態（斷線自動清除，隊伍本身保留）
+  var presenceRef = ref(db, "rooms/" + ROOM + "/players/" + teamIdx + "/" + role);
+  set(presenceRef, { joinedAt: Date.now() }).catch(function (e) { console.warn("在線狀態寫入失敗", e); });
+  onDisconnect(presenceRef).remove();
+
+  // 監聽題目：只回應自己隊伍的題目，且未過期的
+  onValue(ref(db, "rooms/" + ROOM + "/question"), function (snap) {
+    var q = snap.val();
+    if (!q || !joined) return;
+    if (q.teamIdx !== teamIdx) return;
+    if (!q.qid || q.qid === currentQid) return;
+    if (q.deadline && q.deadline < serverNow()) return; // D2：用伺服器校正時間判過期
+    currentQid = q.qid;
+    startQuestion(q);
+  });
+
+  // A7：待機畫面顯示目前輪到哪一隊（不分隊伍；還沒出題顯示等待主持人出題）
+  onValue(ref(db, "rooms/" + ROOM + "/question"), function (snap) {
+    var q = snap.val();
+    var el = document.getElementById('standbyTurn');
+    if (!el) return;
+    if (q && typeof q.teamIdx === 'number') {
+      el.textContent = '目前是第 ' + ['一', '二', '三', '四', '五'][q.teamIdx] + ' 隊的題目';
+    } else {
+      el.textContent = '等待主持人出題';
+    }
+  });
+
+  // 夫妻都答完：提前結束倒數（大螢幕同時直接開獎）
+  onValue(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx), function (snap) {
+    var a = snap.val() || {};
+    if (!currentQid || !timerId) return;
+    var hus = a.husband && a.husband.qid === currentQid;
+    var wife = a.wife && a.wife.qid === currentQid;
+    if (hus && wife) {
+      stopCountdown();
+      lockAnswer();
+      timeupTitle.textContent = '都答完啦';
+      show('timeup');
+    }
+  });
+} // D8：doJoin 函式收尾（原本是 joinBtn listener 的收尾，改成函式後只留 }）
+
+function startCountdown(deadline) {
+  stopCountdown();
+  function tick() {
+    var remaining = Math.max(0, Math.ceil((deadline - serverNow()) / 1000)); // D2：倒數顯示用伺服器校正時間
+    countdownEl.textContent = remaining;
+    countdownEl.classList.toggle('low', remaining <= 10 && remaining > 0);
+    if (remaining <= 0) {
+      stopCountdown();
+      lockAnswer();
+      timeupTitle.textContent = '時間到';
+      show('timeup');
+      return;
+    }
+  }
+  tick();
+  timerId = setInterval(tick, 250);
+}
+function stopCountdown() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+function lockAnswer() {
+  answerInput.disabled = true;
+  submitBtn.disabled = true;
+}
+
+function startQuestion(q) {
+  // A7：題目到達震動一下＋倒數圓圈閃一下（?. 防不支援震動的瀏覽器報錯）
+  navigator.vibrate?.(200);
+  countdownEl.classList.add('flash');
+  setTimeout(function () { countdownEl.classList.remove('flash'); }, 1400);
+  questionText.textContent = q.text;
+  answerWho.textContent = whoText();
+  answerInput.value = '';
+  answerInput.disabled = false;
+  submitBtn.disabled = false;
+  sentMsg.classList.remove('show');
+  submitted = false;
+  show('answer');
+  answerInput.focus();
+  startCountdown(q.deadline);
+}
+
+submitBtn.addEventListener('click', function () {
+  if (submitted) return;
+  submitted = true;
+  lockAnswer();
+  sentMsg.classList.add('show');
+  // 答案寫入 Firebase（大螢幕開獎時讀取）
+  if (ROOM && currentQid) {
+    set(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx + "/" + role), {
+      text: answerInput.value.trim(),
+      qid: currentQid,
+      at: Date.now()
+    }).catch(function (e) { console.warn("答案送出失敗", e); });
+  }
+});
+
+backBtn.addEventListener('click', function () {
+  standbyWho.textContent = whoText();
+  show('standby');
+});
+</script>
+</body>
+</html>

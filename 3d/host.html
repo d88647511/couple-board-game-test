@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🎤 主持人控制台</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+    background:#1a1a2e;
+    font-family:'PingFang TC','Noto Sans TC',sans-serif;
+    padding:12px;
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+}
+h1{
+    color:#fff;
+    text-align:center;
+    font-size:20px;
+    padding:8px 0 10px;
+    letter-spacing:1px;
+}
+.host-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:10px;
+    flex:1;
+}
+.host-grid button{
+    width:100%;
+    min-height:56px;
+    font-size:15px;
+    font-weight:600;
+    padding:8px 4px;
+    border:none;
+    border-radius:14px;
+    cursor:pointer;
+    transition:transform .12s ease, box-shadow .12s ease;
+    user-select:none;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:2px;
+    line-height:1.2;
+}
+.host-grid button:active{
+    transform:scale(0.90);
+    box-shadow:0 1px 3px rgba(0,0,0,.2) !important;
+}
+.btn-icon{font-size:22px;line-height:1}
+.btn-label{font-size:12px;opacity:.85}
+
+/* Row 1: 答題控制 — 粉紅系 */
+.r1{background:linear-gradient(135deg,#ff6b9d,#ff4081);color:#fff;box-shadow:0 3px 8px rgba(255,64,129,.35)}
+/* Row 2: 遊戲流程 — 藍色系 */
+.r2{background:linear-gradient(135deg,#42a5f5,#1e88e5);color:#fff;box-shadow:0 3px 8px rgba(30,136,229,.35)}
+/* Row 3: 工具列 — 紫色系 */
+.r3{background:linear-gradient(135deg,#ab47bc,#8e24aa);color:#fff;box-shadow:0 3px 8px rgba(142,36,170,.35)}
+/* Row 4: 特殊/預留 — 深色系 */
+.r4{background:linear-gradient(135deg,#546e7a,#37474f);color:#fff;box-shadow:0 3px 8px rgba(55,71,79,.35)}
+.r4.placeholder{background:linear-gradient(135deg,#333,#2a2a2a);color:rgba(255,255,255,.3);box-shadow:none;cursor:default}
+.r4.placeholder:active{transform:none}
+
+/* D1/D7 同款連線狀態橫幅（全版紅色，置頂；平時 hidden） */
+.conn-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 999999; background: #d32f2f; color: #fff; font-size: 16px; font-weight: 700; line-height: 1.5; text-align: center; padding: 12px 16px; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+
+/* BGM active state */
+.bgm-on{background:linear-gradient(135deg,#66bb6a,#43a047) !important;box-shadow:0 3px 8px rgba(67,160,71,.35) !important}
+</style>
+</head>
+<body>
+
+<h1>🎤 主持人控制台</h1>
+
+<!-- D7 同款斷線橫幅（平時 hidden） -->
+<div id="connBanner" class="conn-banner" hidden role="alert"></div>
+
+<div class="host-grid">
+    <!-- Row 1: 答題控制 -->
+    <button id="startBtn" class="r1"><span class="btn-icon">⏱</span><span class="btn-label">開始作答</span></button>
+    <button id="score1Btn" class="r1"><span class="btn-icon">✅</span><span class="btn-label">+1 分</span></button>
+    <button id="score2Btn" class="r1"><span class="btn-icon">🌟</span><span class="btn-label">+2 分</span></button>
+    <button id="closeBtn" class="r1"><span class="btn-icon">❌</span><span class="btn-label">關閉題目</span></button>
+
+    <!-- Row 2: 遊戲流程 -->
+    <button id="nextBtn" class="r2"><span class="btn-icon">➡️</span><span class="btn-label">下一隊</span></button>
+    <button id="rollBtn" class="r2"><span class="btn-icon">🎲</span><span class="btn-label">擲骰子</span></button>
+    <button id="undoBtn" class="r2"><span class="btn-icon">↩️</span><span class="btn-label">Undo</span></button>
+    <button id="winnerBtn" class="r2"><span class="btn-icon">🏆</span><span class="btn-label">總分結算</span></button>
+
+    <!-- Row 3: 工具列 -->
+    <button id="cheerBtn" class="r3"><span class="btn-icon">🎉</span><span class="btn-label">歡呼</span></button>
+    <button id="bgmBtn" class="r3"><span class="btn-icon">🎵</span><span class="btn-label">播放 BGM</span></button>
+    <button id="qBtn" class="r3"><span class="btn-icon">❓</span><span class="btn-label">顯示題目</span></button>
+    <button id="rulesBtn" class="r3"><span class="btn-icon">📋</span><span class="btn-label">規則</span></button>
+
+    <!-- Row 4: 特殊 / 預留 -->
+    <button id="trialFailBtn" class="r4"><span class="btn-icon">🌧️</span><span class="btn-label">試煉失敗</span></button>
+    <button id="repairBtn" class="r4"><span class="btn-icon">❤️</span><span class="btn-label">修復關係</span></button>
+    <button class="r4 placeholder"><span class="btn-icon">➕</span><span class="btn-label">未來擴充</span></button>
+    <button class="r4 placeholder"><span class="btn-icon">·</span><span class="btn-label">　</span></button>
+</div>
+
+<script type="module">
+import { initializeApp } from "./vendor/firebase-app.js";
+import { getDatabase, ref, set, onValue } from "./vendor/firebase-database.js"; // D7：onValue 用於 .info/connected 斷線橫幅
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBg-YvvfUNvJNDYlzyd2bA0MuWXotvz5sg",
+  authDomain: "couple-board-game.firebaseapp.com",
+  databaseURL: "https://couple-board-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "couple-board-game",
+  storageBucket: "couple-board-game.firebasestorage.app",
+  messagingSenderId: "133501507868",
+  appId: "1:133501507868:web:17396fe377a37fe83302d9"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+console.log("✅ Host Ready");
+
+// D7：連線狀態橫幅（與主遊戲／answer.html 同款 .info/connected 監聽＋紅色橫幅）
+var connBanner = document.getElementById("connBanner");
+function showConnBanner(msg) { if (!connBanner) return; connBanner.textContent = msg; connBanner.hidden = false; }
+function hideConnBanner() { if (!connBanner) return; connBanner.hidden = true; }
+onValue(ref(db, ".info/connected"), function (snap) { if (snap.val() === true) { hideConnBanner(); } else { showConnBanner("🔴 連線中斷"); } }, function (err) { console.warn("連線狀態監聽失敗", err); showConnBanner("🔴 連線中斷"); });
+window.addEventListener("offline", function () { showConnBanner("🔴 連線中斷"); });
+window.addEventListener("online", function () { hideConnBanner(); });
+
+// D3：改寫時間戳（學 remote/roll 的做法），取代 true→false 布林鎖存；
+// 兩次寫入之間斷網不再留下殘留 true，主遊戲重連時也不會以現值重放（只處理更大的時間戳）。
+async function sendCommand(command) {
+    try {
+        await set(ref(db, "host/" + command), Date.now());
+    } catch (e) {
+        console.warn("指令送出失敗", command, e);
+    }
+}
+
+// Row 1: 答題控制
+document.getElementById("startBtn").onclick = () => sendCommand("start");
+document.getElementById("score1Btn").onclick = () => sendCommand("score1");
+document.getElementById("score2Btn").onclick = () => sendCommand("score2");
+document.getElementById("closeBtn").onclick = () => sendCommand("close");
+
+// Row 2: 遊戲流程
+document.getElementById("nextBtn").onclick = () => sendCommand("next");
+document.getElementById("rollBtn").onclick = () => sendCommand("roll");
+document.getElementById("undoBtn").onclick = () => sendCommand("undo");
+document.getElementById("winnerBtn").onclick = () => sendCommand("winner");
+
+// Row 3: 工具列
+document.getElementById("cheerBtn").onclick = () => sendCommand("cheer");
+document.getElementById("bgmBtn").onclick = () => {
+    sendCommand("bgm");
+    const icon = document.querySelector("#bgmBtn .btn-icon");
+    const label = document.querySelector("#bgmBtn .btn-label");
+    const isOn = document.getElementById("bgmBtn").classList.toggle("bgm-on");
+    icon.textContent = isOn ? "🔇" : "🎵";
+    label.textContent = isOn ? "暫停 BGM" : "播放 BGM";
+};
+document.getElementById("qBtn").onclick = () => sendCommand("showq");
+document.getElementById("rulesBtn").onclick = () => sendCommand("rules");
+
+// Row 4: 特殊
+document.getElementById("trialFailBtn").onclick = () => sendCommand("trialFail");
+document.getElementById("repairBtn").onclick = () => sendCommand("repair");
+</script>
+</body>
+</html>
