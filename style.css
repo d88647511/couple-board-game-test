@@ -2310,6 +2310,14 @@ animation:pulse .9s infinite;
     transition:width 1s linear;
 }
 
+/* D16：倒數時本隊收件狀態（老公／老婆誰已送出） */
+#countdownRecv{
+    font-size:20px;
+    font-weight:700;
+    color:#8a4a5e;
+    text-align:center;
+}
+
 /* 倒數取消鈕（C11）：小而低調，置於進度條下方 */
 #cancelCountdownBtn{
     width:auto;
