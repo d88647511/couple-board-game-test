@@ -106,38 +106,41 @@ function makeExtendedGroundTexture(img, size){
   const scale = Math.max(gw / sw, gh / sh);
   const dw = sw * scale, dh = sh * scale;
   g.drawImage(small, (gw - dw) / 2, (gh - dh) / 2, dw, dh);
-  // 中央照原圖比例（跟棋盤平面的貼圖完全對齊）
-  g.drawImage(img, bx, by, bw, bh);
+  // 中央銳利圖層沿用棋盤平面的柔邊遮罩，避免底板上留下第二條矩形接縫。
+  const sharp = document.createElement('canvas'); sharp.width = bw; sharp.height = bh;
+  const sg = sharp.getContext('2d');
+  sg.drawImage(img, 0, 0, bw, bh);
+  sg.globalCompositeOperation = 'destination-in';
+  const fx = Math.round(bw * 2.4 / 24), fy = Math.round(bh * 2.4 / 13.19);
+  sg.drawImage(edgeMaskCanvas(bw, bh, fx, fy, fy), 0, 0);
+  sg.globalCompositeOperation = 'source-over';
+  g.drawImage(sharp, bx, by);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// 邊緣遮罩 canvas：中央全白、四邊向外漸黑（曲線放緩：外半段幾乎透明，
-// 透明度集中在靠近棋盤的內半段升起來）。
-// band(x, y, w, h, horizontal, flip)：flip=false 時漸層從帶子起點（外緣）
-// 透明 → 終點（內側）不透明；flip=true 時反過來。
-// 注意 fillRect 的原點必須是漸層帶的內側角——曾經把下緣／右緣的矩形
-// 原點寫成外側角，整塊畫在畫布外面，等於下緣跟右緣根本沒有淡出。
+// 柔邊 alpha 遮罩：中央不透明，四邊在約 2.4 個世界單位內平滑淡出；
+// 微弱的低頻變化讓邊界不會像尺畫的一樣筆直，仍維持平順水彩感。
 function edgeMaskCanvas(w, h, fx, fyTop, fyBot){
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
-  function band(x, y, bw, bh, horizontal, flip){
-    let gr;
-    if (horizontal){
-      gr = flip ? g.createLinearGradient(x + bw, y, x, y)
-                : g.createLinearGradient(x, y, x + bw, y);
-    } else {
-      gr = flip ? g.createLinearGradient(x, y + bh, x, y)
-                : g.createLinearGradient(x, y, x, y + bh);
+  const image = g.createImageData(w, h);
+  const data = image.data;
+  const smooth = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+  for (let y = 0; y < h; y++){
+    const dy = Math.min((y + 0.5) / Math.max(1, fyTop), (h - y - 0.5) / Math.max(1, fyBot));
+    for (let x = 0; x < w; x++){
+      const dx = Math.min((x + 0.5) / Math.max(1, fx), (w - x - 0.5) / Math.max(1, fx));
+      // Low-frequency deterministic variation breaks the ruler-straight rectangle
+      // without making the watercolor edge look noisy or torn.
+      const grain = Math.sin(x * 0.031 + y * 0.019) * 0.55
+        + Math.sin(x * 0.014 - y * 0.037) * 0.3
+        + Math.cos(y * 0.052 + x * 0.009) * 0.15;
+      const a = Math.round(smooth(Math.min(dx, dy) + grain * 0.11) * 255);
+      const i = (y * w + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = data[i + 3] = a;
     }
-    gr.addColorStop(0, '#000'); gr.addColorStop(0.3, '#141414');
-    gr.addColorStop(0.6, '#5a5a5a'); gr.addColorStop(1, '#fff');
-    g.fillStyle = gr; g.fillRect(x, y, bw, bh);
   }
-  band(0, 0, w, fyTop, false, false);        // 上：y=0 透明 → y=fyTop 不透明
-  band(0, h - fyBot, w, fyBot, false, true); // 下：y=h 透明 → y=h-fyBot 不透明
-  band(0, 0, fx, h, true, false);            // 左：x=0 透明 → x=fx 不透明
-  band(w - fx, 0, fx, h, true, true);        // 右：x=w 透明 → x=w-fx 不透明
+  g.putImageData(image, 0, 0);
   return c;
 }
 
@@ -163,7 +166,8 @@ function makeBoardTexture(img){
   sharp.getContext('2d').drawImage(img, 0, 0, W, H);
   const sg = sharp.getContext('2d');
   sg.globalCompositeOperation = 'destination-in';
-  sg.drawImage(edgeMaskCanvas(W, H, 130, 130, 130), 0, 0);
+  const fx = Math.round(W * 2.4 / 24), fy = Math.round(H * 2.4 / 13.19);
+  sg.drawImage(edgeMaskCanvas(W, H, fx, fy, fy), 0, 0);
   sg.globalCompositeOperation = 'source-over';
   g.drawImage(sharp, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
@@ -184,10 +188,12 @@ function groundRadialAlphaTexture(){
   return new THREE.CanvasTexture(c);
 }
 
-// 棋盤邊緣羽化：alphaMap 四邊由白漸黑，棋盤圖的矩形邊緣溶進底板。
-// 羽化帶 120px（約 5.6 個單位），配合上面四邊磨糊，交界過渡更長。
+// 棋盤邊緣羽化：alphaMap 四邊平滑淡出約 2.4 個單位，與棋盤貼圖、底板中央圖層
+// 使用一致的尺度，讓矩形邊緣溶進底板而不留下第二條接縫。
 function featherAlphaTexture(){
-  return fadeTexture(512, 282, 120, 120, 120);
+  const w = 512, h = 282;
+  const fx = Math.round(w * 2.4 / 24), fy = Math.round(h * 2.4 / 13.19);
+  return fadeTexture(w, h, fx, fy, fy);
 }
 
 // 水彩雲朵貼圖：一簇柔和雲霧，邊緣完全透明，拿來鋪在棋盤／底板四邊，
@@ -296,7 +302,7 @@ function pebbleTexture(base, dark, light){
   // 邊緣暈：由外向內的深色漸層，讓石頭邊緣沉下去
   const rim = g.createRadialGradient(128, 128, 92, 128, 128, 128);
   rim.addColorStop(0, hexA(dark, 0));
-  rim.addColorStop(1, hexA(dark, 0.14));
+  rim.addColorStop(1, hexA(dark, 0.08));
   g.fillStyle = rim; g.fillRect(0, 0, 256, 256);
   // 格子邊緣羽化：把外圈的 alpha 漸漸收掉，格子邊緣溶進棋盤圖而不是一條硬線
   g.globalCompositeOperation = 'destination-in';
@@ -483,7 +489,7 @@ export function init3D(){
 
   // ---- 格子：低圓頂水彩鵝卵石（平面 UV＋暈染貼圖），不是亮面球體 ----
   const glowTex = glowTexture();
-  const tileGeo = makePebbleGeo(0.88, 0.02);
+  const tileGeo = makePebbleGeo(0.88, 0.009);
   // 各類格子的水彩配色：再壓淡壓灰，格子是半透明水彩洗色（見下方 opacity），
   // 畫上的鵝卵石會從底下透出來，格子看起來是畫在石頭上的 tint，不是貼紙
   const PEBBLE = {
@@ -501,8 +507,8 @@ export function init3D(){
   // 格子不透明度：半透明，底下的畫的鵝卵石透出來才像畫上去的；
   // 神格／試煉靠色相（暗啞金／炭灰）認，不靠飽和度跟不透明度
   const PEBBLE_OPACITY = {
-    cream: 0.5, memory: 0.5, god: 0.5, trial: 0.5, event: 0.5,
-    gift: 0.5, love: 0.5, fun: 0.5, start: 0.5, goal: 0.5,
+    cream: 0.24, memory: 0.24, god: 0.31, trial: 0.27, event: 0.24,
+    gift: 0.27, love: 0.24, fun: 0.25, start: 0.29, goal: 0.33,
   };
   const tileMats = {};
   Object.keys(PEBBLE).forEach((k) => {
@@ -573,7 +579,7 @@ export function init3D(){
     scene.add(heart);
   }
 
-  // 地面高度：棋盤圖平面 -0.05，格子頂面 0.02 + 圓頂高（圓頂已壓扁到 0.02）；
+  // 地面高度：棋盤圖平面 -0.05，格子頂面 0.02 + 圓頂高（圓頂已壓扁到 0.009）；
   // 人偶、金圈、軟影都踩在這個高度上，格子圓頂再也不會把金圈吃掉
   function groundHeightAt(x, z){
     let h = -0.05;
@@ -582,7 +588,7 @@ export function init3D(){
       if (!tl) continue;
       const d = Math.hypot(x - tl.world.x, z - tl.world.z) / tl.radius;
       if (d < 1){
-        h = Math.max(h, 0.02 + 0.02 * Math.pow(Math.cos(d * Math.PI / 2), 0.8));
+        h = Math.max(h, 0.02 + 0.009 * Math.pow(Math.cos(d * Math.PI / 2), 0.8));
       }
     }
     return h;
