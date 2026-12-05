@@ -64,30 +64,22 @@ function fallbackBoardTexture(){
 // 還是看得出來。模糊整圖當底色就沒有這個問題。
 // 底板貼圖是正方形（1024x1024），對應直徑 34 的圓形底板；
 // 棋盤 24x13.19 在正中央，寬佔 24/34、高佔 13.19/34，跟棋盤平面对齊。
-function makeExtendedGroundTexture(img, size){
-  const gw = size, gh = size;
-  const c = document.createElement('canvas'); c.width = gw; c.height = gh;
+function makeExtendedGroundTexture(_img, size){
+  const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d');
-  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-  const bw = Math.round(gw * 24 / 34), bh = Math.round(gh * 13.19 / 34);
-  const bx = Math.round((gw - bw) / 2), by = Math.round((gh - bh) / 2);
-  // 底色：整張底圖縮到 64px 再放大鋪滿（cover），非常柔和，
-  // 只有整幅畫的色調、沒有任何圖案
-  const sw = 64, sh = Math.round(64 * ih / iw);
-  const small = document.createElement('canvas'); small.width = sw; small.height = sh;
-  small.getContext('2d').drawImage(img, 0, 0, sw, sh);
-  const scale = Math.max(gw / sw, gh / sh);
-  const dw = sw * scale, dh = sh * scale;
-  g.drawImage(small, (gw - dw) / 2, (gh - dh) / 2, dw, dh);
-  // 中央銳利圖層沿用棋盤平面的柔邊遮罩，避免底板上留下第二條矩形接縫。
-  const sharp = document.createElement('canvas'); sharp.width = bw; sharp.height = bh;
-  const sg = sharp.getContext('2d');
-  sg.drawImage(img, 0, 0, bw, bh);
-  sg.globalCompositeOperation = 'destination-in';
-  const fx = Math.round(bw * 2.4 / 24), fy = Math.round(bh * 2.4 / 13.19);
-  sg.drawImage(edgeMaskCanvas(bw, bh, fx, fy, fy), 0, 0);
-  sg.globalCompositeOperation = 'source-over';
-  g.drawImage(sharp, bx, by);
+  const bg = g.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#101f33'); bg.addColorStop(0.52, '#0b1a2c'); bg.addColorStop(1, '#081522');
+  g.fillStyle = bg; g.fillRect(0, 0, size, size);
+  const glow = g.createRadialGradient(size*.5, size*.5, size*.05, size*.5, size*.5, size*.72);
+  glow.addColorStop(0, 'rgba(66,91,125,.28)'); glow.addColorStop(.5, 'rgba(25,46,71,.17)'); glow.addColorStop(1, 'rgba(4,12,21,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, size, size);
+  const rng = mulberry32(20261205);
+  for(let i=0;i<260;i++){
+    const x=rng()*size,y=rng()*size,r=.45+rng()*1.25;
+    g.globalAlpha=.16+rng()*.28;g.fillStyle=rng()>.64?'#e0c487':'#a8bed5';
+    g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+  }
+  g.globalAlpha=1;
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -122,119 +114,39 @@ function fadeTexture(w, h, fx, fyTop, fyBot){
   return new THREE.CanvasTexture(edgeMaskCanvas(w, h, fx, fyTop, fyBot));
 }
 
-// Deterministically remap the existing board art to a night-atlas palette.
-// Only its pixels change; board geometry and the DOM-derived 31 positions do not.
-function makeMidnightBoardSource(img){
-  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(img, 0, 0, w, h);
-  const frame = g.getImageData(0, 0, w, h), d = frame.data;
-  for (let i = 0; i < d.length; i += 4){
-    const r = d[i], gn = d[i + 1], b = d[i + 2];
-    const lum = (0.2126 * r + 0.7152 * gn + 0.0722 * b) / 255;
-    const t = Math.pow(lum, 0.78);
-    d[i] = Math.min(255, 12 + 60 * t + Math.max(0, r - gn) * 0.035);
-    d[i + 1] = Math.min(255, 27 + 85 * t + Math.max(0, gn - r) * 0.025);
-    d[i + 2] = Math.min(255, 41 + 105 * t + Math.max(0, b - gn) * 0.025);
+// 午夜藍底板貼圖：把格位留給獨立 2.5D 石格，只在底層繪製星塵、軌道與羅盤紋。
+function makeBoardTexture(){
+  const W=1536,H=Math.round(1536*13.19/24);
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d');
+  const bg=g.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#203a59');bg.addColorStop(.5,'#19314d');bg.addColorStop(1,'#142941');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const glow=g.createRadialGradient(W*.5,H*.5,4,W*.5,H*.5,W*.62);
+  glow.addColorStop(0,'rgba(94,119,151,.38)');glow.addColorStop(.56,'rgba(49,75,107,.22)');glow.addColorStop(1,'rgba(5,13,22,0)');
+  g.fillStyle=glow;g.fillRect(0,0,W,H);
+  const rng=mulberry32(20261205);
+  for(let i=0;i<280;i++){
+    const x=rng()*W,y=rng()*H,r=.55+rng()*1.45;
+    g.globalAlpha=.16+rng()*.33;g.fillStyle=rng()>.65?'#e5ca8e':'#b3c8dc';
+    g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
   }
-  g.putImageData(frame, 0, 0);
-  return c;
-}
-
-// 棋盤貼圖：中央銳利、四邊漸漸模糊。邊界看得出來的另一個原因是銳利度：
-// 棋盤圖是 2400px 全銳利，底板延展是 64px 放大的柔糊，眼睛把
-// 銳利→模糊的交界直接讀成一條線。先把棋盤四邊磨糊（跟底板同一張
-// 模糊底色），再用羽化 alpha 溶進底板，交界處銳利度和顏色同時過渡。
-function makeBoardTexture(img){
-  const W = 1024, H = Math.round(1024 * 13.19 / 24);
-  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-  const sw = 64, sh = Math.round(64 * ih / iw);
-  const small = document.createElement('canvas'); small.width = sw; small.height = sh;
-  small.getContext('2d').drawImage(img, 0, 0, sw, sh);
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  g.drawImage(small, 0, 0, W, H); // 模糊底：整圖放大
-  const sharp = document.createElement('canvas'); sharp.width = W; sharp.height = H;
-  sharp.getContext('2d').drawImage(img, 0, 0, W, H);
-  const sg = sharp.getContext('2d');
-  sg.globalCompositeOperation = 'destination-in';
-  const fx = Math.round(W * 2.4 / 24), fy = Math.round(H * 2.4 / 13.19);
-  sg.drawImage(edgeMaskCanvas(W, H, fx, fy, fy), 0, 0);
-  sg.globalCompositeOperation = 'source-over';
-  g.drawImage(sharp, 0, 0);
-  drawBoardSpaceInk(g, W, H);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
-// 格子不再是一顆顆加上去的立體物件：數字和名稱直接印進棋盤插畫貼圖。
-// 底圖本身的手繪石頭就是棋格，這裡只加柔和墨色字樣，不畫白色膠囊或硬邊。
-function drawBoardSpaceInk(g, W, H){
-  const ink = {
-    cream: '#ead8b7', memory: '#d6b8e1', god: '#f2c576', trial: '#a9d7e1',
-    event: '#f28d79', gift: '#d1e1a4', love: '#ffb3b4', fun: '#a6e0d1',
-    start: '#ff9a78', goal: '#ffd18e',
-  };
-  const font = '"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif';
-  const spaces = Array.from(document.querySelectorAll('.space'));
-  const centers = spaces.map((el) => {
-    const idx = parseInt(el.dataset.index || '0', 10);
-    const left = parseFloat(el.style.left) || 0;
-    const top = parseFloat(el.style.top) || 0;
-    const w = parseFloat(el.style.width) || 180;
-    const h = parseFloat(el.style.height) || 130;
-    const world = boardPointToWorld(left + w / 2, top + h / 2);
-    return {
-      el, idx,
-      x: (world.x + 12) / 24 * W,
-      y: (world.z + 13.19 / 2) / 13.19 * H,
-      name: el.querySelector('.space-name')?.textContent.replace(/\s+/g, ' ').trim() || '',
-    };
-  }).sort((a, b) => a.idx - b.idx);
-
-  // Fine stars are sprinkled only in open illustration areas, never over a tile.
-  const rng = mulberry32(20261205);
-  g.save();
-  for (let i = 0; i < 180; i++){
-    const x = rng() * W, y = rng() * H;
-    if (centers.some(p => Math.hypot(p.x - x, p.y - y) < 40)) continue;
-    g.globalAlpha = 0.2 + rng() * 0.55;
-    g.fillStyle = rng() > 0.72 ? '#e7bf84' : '#b6d5dc';
-    g.beginPath(); g.arc(x, y, 0.55 + rng() * 1.15, 0, Math.PI * 2); g.fill();
+  g.globalAlpha=1;
+  const centers=Array.from(document.querySelectorAll('.space')).map(el=>{
+    const idx=parseInt(el.dataset.index||'0',10),left=parseFloat(el.style.left)||0,top=parseFloat(el.style.top)||0;
+    const w=parseFloat(el.style.width)||180,h=parseFloat(el.style.height)||130;
+    return {idx,x:(left+w/2)/2400*W,y:((top+h/2)-165)/1319*H};
+  }).filter(p=>p.idx<30).sort((a,b)=>a.idx-b.idx);
+  if(centers.length>2){
+    g.save();g.beginPath();centers.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();
+    g.lineJoin='round';g.lineCap='round';g.strokeStyle='rgba(207,174,105,.22)';g.lineWidth=22;g.shadowColor='rgba(226,189,112,.34)';g.shadowBlur=18;g.stroke();
+    g.shadowBlur=0;g.strokeStyle='rgba(232,204,145,.34)';g.lineWidth=2.4;g.setLineDash([8,19]);g.stroke();g.restore();
   }
-  g.globalAlpha = 1;
-  if (centers.length > 1){
-    g.beginPath();
-    centers.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y));
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    g.strokeStyle = 'rgba(204, 143, 82, .42)'; g.lineWidth = 8;
-    g.shadowColor = 'rgba(227, 163, 97, .82)'; g.shadowBlur = 14; g.stroke();
-    g.shadowBlur = 4; g.strokeStyle = 'rgba(255, 207, 137, .9)'; g.lineWidth = 2.2; g.stroke();
-  }
+  g.save();g.translate(W/2,H/2);
+  [105,132,158].forEach((r,i)=>{g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.strokeStyle=i===0?'rgba(219,188,120,.23)':'rgba(219,188,120,.14)';g.lineWidth=i===0?2:1;g.stroke();});
+  for(let i=0;i<16;i++){const a=i*Math.PI/8,r1=140,r2=i%2?148:160;g.beginPath();g.moveTo(Math.cos(a)*r1,Math.sin(a)*r1);g.lineTo(Math.cos(a)*r2,Math.sin(a)*r2);g.strokeStyle='rgba(221,192,130,.25)';g.lineWidth=i%2?1:2;g.stroke();}
   g.restore();
-
-  g.save();
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.lineWidth = 4; g.strokeStyle = 'rgba(3, 13, 21, .94)';
-  g.shadowColor = 'rgba(0, 0, 0, .85)'; g.shadowBlur = 4;
-  centers.forEach(({ el, idx, x, y, name }) => {
-    g.fillStyle = ink[spaceTypeFromElement(el)] || ink.cream;
-    if (idx === 0){
-      g.font = `bold 17px ${font}`;
-      g.strokeText('START', x, y, 88); g.fillText('START', x, y, 88);
-    } else if (idx === 30){
-      g.font = `bold 11px ${font}`;
-      g.strokeText('♥', x, y - 8, 24); g.fillText('♥', x, y - 8, 24);
-      g.font = `bold 15px ${font}`;
-      g.strokeText(name || 'LOVE 終點', x, y + 7, 96); g.fillText(name || 'LOVE 終點', x, y + 7, 96);
-    } else {
-      g.font = `bold 10px ${font}`;
-      g.strokeText(String(idx), x, y - 8, 24); g.fillText(String(idx), x, y - 8, 24);
-      g.font = `bold 14px ${font}`;
-      g.strokeText(name, x, y + 7, 78); g.fillText(name, x, y + 7, 78);
-    }
-  });
-  g.restore();
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 
 // 底板邊緣淡出（圓形底板專用）：徑向漸層，中央不透明、
@@ -291,7 +203,7 @@ function skyGradientTexture(base){
   const grad = g.createLinearGradient(0, 0, 0, 256);
   grad.addColorStop(0, '#07121e');
   grad.addColorStop(0.55, '#' + base.getHexString());
-  grad.addColorStop(1, '#122a34');
+  grad.addColorStop(1, '#101f33');
   g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
@@ -355,16 +267,16 @@ export function init3D(){
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.18;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  // Midnight Atlas sky: deep navy with a restrained teal horizon.
-  scene.background = skyGradientTexture(new THREE.Color(0x0b202d));
-  scene.fog = new THREE.Fog(0x0b202d, 28, 68);
+  // Midnight Atlas sky: deep navy with a restrained blue-gray horizon.
+  scene.background = skyGradientTexture(new THREE.Color(0x102139));
+  scene.fog = new THREE.Fog(0x102139, 28, 68);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
 
-  scene.add(new THREE.HemisphereLight(0x9fc8d1, 0x07121a, 0.82));
+  scene.add(new THREE.HemisphereLight(0xb7c9da, 0x0a1421, 0.92));
   const sun = new THREE.DirectionalLight(0xffd5a0, 1.45);
   sun.position.set(7, 13, 5); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -372,52 +284,31 @@ export function init3D(){
   sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -15;
   sun.shadow.camera.far = 40; sun.shadow.bias = -0.0006;
   scene.add(sun);
-  const atlasRim = new THREE.PointLight(0x3ba6a1, 0.65, 24);
+  const atlasRim = new THREE.PointLight(0xc29b55, 0.52, 24);
   atlasRim.position.set(-7, 7, -5); scene.add(atlasRim);
 
-  // ---- 棋盤：正式版同一張水彩圖當貼圖（光影已烘焙在圖裡） ----
-  // 三層融成一張畫：底板＝棋盤圖向外暈開的延展、背景＝圖邊緣的實測天色、
-  // 棋盤邊緣再羽化溶進底板。圖載好前底板先用實測天色佔位，不閃粉紅。
-  // 底板是圓的，不是長方形：矩形底板不管怎麼羽化，拉遠看都是一塊
-  // 長方形；圓形底板沒有直線邊、沒有角，邊緣用徑向漸層溶進天空，
-  // 看起來就是一幅畫浮在雲裡。直徑 34，跟底板貼圖的正方形對齊。
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x0b202d, roughness: 0.95,
+  // ---- 午夜藍星圖底板 + 獨立 2.5D 石格 ----
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x0b1a2c, roughness: 0.94,
     transparent: true, alphaMap: groundRadialAlphaTexture() });
   const ground = new THREE.Mesh(new THREE.CircleGeometry(17, 64), groundMat);
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.14; ground.receiveShadow = true;
   scene.add(ground);
-  function applyBoardArt(source){
-    const edge = new THREE.Color(0x0b202d);
-    scene.background = skyGradientTexture(edge); scene.fog.color.copy(edge);
-    const gt = makeExtendedGroundTexture(source, 1024);
-    gt.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    groundMat.map = gt;
-    groundMat.color.set(0xffffff);
-    groundMat.needsUpdate = true;
+  function applyBoardArt(){
+    const edge=new THREE.Color(0x091626);
+    scene.background=skyGradientTexture(edge);scene.fog.color.copy(edge);
+    groundMat.map=makeExtendedGroundTexture(null,1024);
+    groundMat.color.set(0xffffff);groundMat.needsUpdate=true;
   }
   const boardMat = new THREE.MeshStandardMaterial({ map: fallbackBoardTexture(),
-    roughness: 0.78, metalness: 0.12, transparent: true, alphaMap: featherAlphaTexture() });
-  boardMat.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(24, 13.19), boardMat);
-  board.rotation.x = -Math.PI / 2; board.position.y = -0.05; board.receiveShadow = true;
-  scene.add(board);
-  try {
-    if (typeof BOARD_IMG_DATA_URI === 'string' && BOARD_IMG_DATA_URI.startsWith('data:image')) {
-      const img = new Image();
-      img.onload = () => {
-        const nightSource = makeMidnightBoardSource(img);
-        const tex = makeBoardTexture(nightSource);
-        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-        boardMat.map = tex; boardMat.needsUpdate = true;
-        applyBoardArt(nightSource);
-      };
-      img.src = BOARD_IMG_DATA_URI;
-    } else {
-      applyBoardArt(boardMat.map.image);
-    }
-  } catch (e) {
-    applyBoardArt(boardMat.map.image);
-  }
+    roughness: 0.82, metalness: 0.08, emissive: 0x172a43, emissiveIntensity: 0.28,
+    transparent: true, alphaMap: featherAlphaTexture() });
+  boardMat.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(24,13.19),boardMat);
+  board.rotation.x=-Math.PI/2;board.position.y=-0.05;board.receiveShadow=true;scene.add(board);
+  applyBoardArt();
+  boardMat.map=makeBoardTexture();
+  boardMat.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  boardMat.needsUpdate=true;
 
   // ---- Outer haze: dim teal clouds soften the board edge without bright patches ----
   // 棋盤是 24x13.19（x ±12、z ±6.6），底板是直徑 34 的圓（半徑 17）。
@@ -429,7 +320,7 @@ export function init3D(){
   function addCloud(x, z, size, opacity){
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size * 0.72),
-      new THREE.MeshBasicMaterial({ map: cloudTex, color: 0x6294a0,
+      new THREE.MeshBasicMaterial({ map: cloudTex, color: 0x8399b4,
         transparent: true, depthWrite: false, opacity: opacity * 0.24 }));
     m.rotation.x = -Math.PI / 2;
     m.rotation.z = cloudRng() * Math.PI;
@@ -485,34 +376,97 @@ export function init3D(){
     addCloud(x, 11.3 + cloudRng() * 1.6, 6 + cloudRng() * 4, 0.45 + cloudRng() * 0.25);
   }
 
-  // 棋格視覺已烘焙在 boardMat 的同一張插畫貼圖；這裡只保留遊戲座標資料。
-  const tiles = [];       // {type, index, world:{x,z}}，供骰子、棋子與事件流程使用
-  const spaceEls = Array.from(document.querySelectorAll('.space'));
-  spaceEls.forEach((el) => {
-    const idx = parseInt(el.dataset.index || '0', 10);
-    const left = parseFloat(el.style.left) || 0;
-    const top = parseFloat(el.style.top) || 0;
-    const w = parseFloat(el.style.width) || 180;
-    const h = parseFloat(el.style.height) || 130;
-    const cx = left + w / 2, cy = top + h / 2;
-    const type = spaceTypeFromElement(el);
-    const world = boardPointToWorld(cx, cy);
-    tiles[idx] = { type, index: idx, world };
+  // 格位仍由既有 DOM / data-index 提供；本段只建立對應的 2.5D 外觀，不參與遊戲規則。
+  const tiles=[];
+  const spaceEls=Array.from(document.querySelectorAll('.space'));
+  spaceEls.forEach((el)=>{
+    const idx=parseInt(el.dataset.index||'0',10),left=parseFloat(el.style.left)||0,top=parseFloat(el.style.top)||0;
+    const w=parseFloat(el.style.width)||180,h=parseFloat(el.style.height)||130;
+    const cx=left+w/2,cy=top+h/2,type=spaceTypeFromElement(el),world=boardPointToWorld(cx,cy);
+    const rot=parseFloat(el.style.getPropertyValue('--tile-rot'))||0;
+    const name=el.querySelector('.space-name')?.textContent.replace(/\s+/g,' ').trim()||'';
+    tiles[idx]={type,index:idx,world,rot,width:w/100,height:h/100,name};
   });
 
-  // 所有棋格都與棋盤共面；棋子和骰子使用插畫棋盤的平面高度。
-  function groundHeightAt(){ return -0.05; }
+  const stonePalette={
+    cream:0x4d6a89,memory:0x55738f,god:0xa88a50,trial:0x35475f,
+    event:0x5b7694,gift:0x5c6f89,love:0x416688,fun:0x567a78,
+    start:0xc09d5b,goal:0xd6bb78,
+  };
+  function tileLabelTexture(tile){
+    const c=document.createElement('canvas');c.width=512;c.height=320;
+    const g=c.getContext('2d');
+    const gold=['god','start','goal'].includes(tile.type);
+    const ink=gold?'#172338':'#f4ecd9';
+    const accent=gold?'#f0d998':'#dfc783';
+    g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+    g.shadowColor='rgba(3,9,16,.8)';g.shadowBlur=8;
+    if(tile.index===0){
+      g.font='900 68px "Noto Sans TC","Microsoft JhengHei",sans-serif';g.lineWidth=7;g.strokeStyle='rgba(5,12,20,.65)';g.fillStyle=ink;
+      g.strokeText('START',256,152,430);g.fillText('START',256,152,430);
+      g.font='700 22px sans-serif';g.fillStyle=accent;g.fillText('BEGIN YOUR JOURNEY',256,222,440);
+    }else if(tile.index===30){
+      g.font='900 104px Georgia,serif';g.lineWidth=9;g.strokeStyle='rgba(5,12,20,.6)';g.fillStyle=ink;
+      g.strokeText('LOVE',256,130,430);g.fillText('LOVE',256,130,430);
+      g.font='800 54px "Noto Sans TC","Microsoft JhengHei",sans-serif';g.fillStyle=accent;g.fillText('終點',256,224,300);
+    }else{
+      g.font='700 44px sans-serif';g.fillStyle=accent;g.fillText(String(tile.index).padStart(2,'0'),256,84);
+      const max=tile.name.length>4?64:84;g.font=`800 ${max}px "Noto Sans TC","Microsoft JhengHei",sans-serif`;
+      g.lineWidth=8;g.strokeStyle='rgba(4,11,19,.62)';g.fillStyle=ink;
+      g.strokeText(tile.name,256,184,450);g.fillText(tile.name,256,184,450);
+      g.beginPath();g.moveTo(160,250);g.lineTo(352,250);g.strokeStyle=gold?'rgba(38,40,43,.35)':'rgba(230,204,143,.44)';g.lineWidth=3;g.stroke();
+    }
+    g.restore();
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+  }
+  function pebbleShape(width,height,seed,round){
+    const rx=width/2,ry=height/2,shape=new THREE.Shape();
+    if(round){shape.absellipse(0,0,rx*.88,ry*.88,0,Math.PI*2,false,0);return shape;}
+    const a=.025*Math.sin(seed*2.13),b=.022*Math.cos(seed*1.71);
+    shape.moveTo(-rx*.72,-ry*.96);
+    shape.bezierCurveTo(-rx*(1.03+a),-ry*.86,-rx*(1.08-b),ry*.05,-rx*.82,ry*.58);
+    shape.bezierCurveTo(-rx*.55,ry*(1.04+a),rx*.12,ry*(1.02-b),rx*.61,ry*.82);
+    shape.bezierCurveTo(rx*(1.07-b),ry*.57,rx*(1.02+a),-ry*.15,rx*.82,-ry*.57);
+    shape.bezierCurveTo(rx*.53,-ry*(1.04-b),-rx*.16,-ry*(1.02+a),-rx*.72,-ry*.96);
+    shape.closePath();return shape;
+  }
+  const tileMeshes=[];
+  tiles.forEach((tile,i)=>{
+    if(!tile)return;
+    const isGoal=i===30,w=isGoal?2.32:Math.max(1.5,tile.width),h=isGoal?2.32:Math.max(1.08,tile.height);
+    const shape=pebbleShape(w,h,i,isGoal);
+    const geometry=new THREE.ExtrudeGeometry(shape,{depth:.105,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.045,bevelThickness:.035,curveSegments:12});
+    geometry.computeVertexNormals();
+    const color=stonePalette[tile.type]||stonePalette.cream;
+    const top=new THREE.MeshStandardMaterial({color,roughness:tile.type==='god'||isGoal?.43:.62,metalness:tile.type==='god'||isGoal?.22:.08});
+    const side=new THREE.MeshStandardMaterial({color:isGoal?0x725d35:tile.type==='trial'?0x111c2a:0x182a40,roughness:.68,metalness:.16});
+    const stone=new THREE.Mesh(geometry,[top,side]);
+    stone.rotation.x=-Math.PI/2;stone.rotation.y=-THREE.MathUtils.degToRad(tile.rot);
+    stone.position.set(tile.world.x,-.05,tile.world.z);stone.castShadow=true;stone.receiveShadow=true;
+    scene.add(stone);tileMeshes.push(stone);
+    const labelMat=new THREE.MeshBasicMaterial({map:tileLabelTexture(tile),transparent:true,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
+    const labelW=isGoal?1.98:1.64,labelH=isGoal?1.24:1.08;
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(labelW,labelH),labelMat);
+    label.rotation.x=-Math.PI/2;label.position.set(tile.world.x,.092,tile.world.z);label.renderOrder=4;scene.add(label);
+    if(isGoal||i===0){
+      const ring=new THREE.Mesh(new THREE.RingGeometry(isGoal?1.02:.79,isGoal?1.085:.85,64),new THREE.MeshBasicMaterial({color:0xe3c47f,transparent:true,opacity:.78,side:THREE.DoubleSide,depthWrite:false}));
+      ring.rotation.x=-Math.PI/2;ring.position.set(tile.world.x,.096,tile.world.z);ring.renderOrder=3;scene.add(ring);
+    }
+  });
+
+  // Pawns rest at the top of the raised stone surface; movement still follows DOM coordinates.
+  function groundHeightAt(){ return 0.085; }
 
   // ---- Low-poly couple pawns: reusable mesh characters on team-color bases ----
   // All group positions still mirror #pieceN; only the visual model is replaced.
   const PAWN_TEAM_COLORS = [0xe36f63, 0x48a6c8, 0x48ad88, 0xe0b24f, 0xa78bd0];
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c5a4, roughness: 0.78 });
   const hairMats = [0x2b2730, 0x493343].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.84 }));
-  const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xd7ad73, metalness: 0.58, roughness: 0.34 });
+  const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xd6b66e, metalness: 0.58, roughness: 0.34 });
   function makeFigure(teamColor, partner){
     const root = new THREE.Group();
     const body = new THREE.Group(); root.add(body);
-    const outfitColor = new THREE.Color(teamColor).lerp(new THREE.Color(partner ? 0xe98973 : 0x73c7bd), 0.24);
+    const outfitColor = new THREE.Color(teamColor).lerp(new THREE.Color(partner ? 0xcab06d : 0x41668a), 0.24);
     const outfitMat = new THREE.MeshStandardMaterial({ color: outfitColor, roughness: 0.58, metalness: 0.04 });
     const torsoGeo = partner
       ? new THREE.CylinderGeometry(0.14, 0.2, 0.29, 8)
@@ -625,7 +579,7 @@ export function init3D(){
   const trialFlashMaterial = new THREE.MeshBasicMaterial({ color: 0x74839b,
     transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
   const trialFlash = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.78, 48), trialFlashMaterial);
-  trialFlash.rotation.x = -Math.PI / 2; trialFlash.position.y = -0.033;
+  trialFlash.rotation.x = -Math.PI / 2; trialFlash.position.y = 0.105;
   trialFlash.visible = false; trialFlash.renderOrder = 2; scene.add(trialFlash);
   let particleT = -1, beamT = -1, trialFlashT = -1;
   function burstGod(pos){
@@ -640,15 +594,15 @@ export function init3D(){
   }
 
   // ---- 自製輕量鏡頭：拖曳平移（視角固定約 34 度不轉）、滾輪縮放、跟隨人偶 ----
-  const orbit = { theta: 0, phi: 0.98, radius: 20, tTheta: 0, tPhi: 0.98, tRadius: 20 };
+  const orbit = { theta: 0, phi: 0.75, radius: 22.5, tTheta: 0, tPhi: 0.75, tRadius: 22.5 };
   const orbitTarget = new THREE.Vector3(0, 0, 0.8);
   const followTarget = new THREE.Vector3(0, 0, 0.8);
   function homeRadius(){
     const a = viewport.clientWidth / Math.max(1, viewport.clientHeight);
-    return a < 0.8 ? 31 : a < 1.1 ? 27 : 20;
+    return a < 0.8 ? 43 : a < 1.1 ? 28 : 22.5;
   }
   function resetCamera(){
-    orbit.tTheta = 0; orbit.tPhi = 0.98; orbit.tRadius = homeRadius();
+    orbit.tTheta = 0; orbit.tPhi = 0.75; orbit.tRadius = homeRadius();
     orbitTarget.set(0, 0, 0.8); followTarget.set(0, 0, 0.8);
   }
   function updateCamera(){
@@ -664,7 +618,7 @@ export function init3D(){
   }
   // 拖曳＝平移（視角固定不轉）：抓住棋盤拖，內容跟著手走；
   // 單指觸控拖曳也是平移。滾輪縮放。theta/phi 固定不動。
-  // 雙指捏合＝縮放（跟滾輪同一範圍 8–34）：兩指落下不觸發平移，
+  // 雙指捏合＝縮放（跟滾輪同一範圍 8–46）：兩指落下不觸發平移，
   // 放開一指後剩下的那指繼續平移、位置重設不跳動。
   const pointers = new Map(); // pointerId -> {x, y, touch}
   let dragging = false, dragPointerId = null, lastX = 0, lastY = 0;
@@ -701,7 +655,7 @@ export function init3D(){
     const t = touchPoints();
     if (pinch && t.length === 2){
       const d = Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y);
-      if (d > 0) orbit.tRadius = THREE.MathUtils.clamp(pinch.startRadius * pinch.startDist / d, 8, 34);
+      if (d > 0) orbit.tRadius = THREE.MathUtils.clamp(pinch.startRadius * pinch.startDist / d, 8, 46);
       return;
     }
     if (dragging && e.pointerId === dragPointerId){
@@ -726,7 +680,7 @@ export function init3D(){
   addEventListener('pointerup', endPointer);
   addEventListener('pointercancel', endPointer);
   renderer.domElement.addEventListener('wheel', e => {
-    orbit.tRadius = THREE.MathUtils.clamp(orbit.tRadius * Math.exp(e.deltaY * 0.001), 8, 34);
+    orbit.tRadius = THREE.MathUtils.clamp(orbit.tRadius * Math.exp(e.deltaY * 0.001), 8, 46);
   }, { passive: true });
 
   // ---- DOM 鏡像：人偶位置、當前隊、跳舞／走路狀態 ----
@@ -1004,7 +958,7 @@ export function init3D(){
       if (d < bestD){ bestD = d; best = i; }
     });
     if (best >= 0 && tiles[best]){
-      trialFlash.position.set(tiles[best].world.x, -0.033, tiles[best].world.z);
+      trialFlash.position.set(tiles[best].world.x, 0.105, tiles[best].world.z);
       trialFlash.scale.setScalar(0.9);
       trialFlashMaterial.opacity = 0.8;
       trialFlash.visible = true; trialFlashT = 0;

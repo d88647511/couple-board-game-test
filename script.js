@@ -841,8 +841,6 @@ if(boardImg && typeof BOARD_IMG_DATA_URI!=="undefined") boardImg.src=BOARD_IMG_D
 // -------------------------------
 const ART_HEART_D="M120,210 C60,160 20,120 20,80 C20,45 45,20 80,20 C100,20 115,30 120,45 C125,30 140,20 160,20 C195,20 220,45 220,80 C220,120 180,160 120,210 Z";
 function drawBoardArt(){
-    // 圖先行版：棋盤圖本身就是背景圖，不再用 SVG 畫石頭（會跟圖上的石頭重疊）
-    return;
     const art=document.getElementById("boardArt");
     if(!art) return;
     const NS="http://www.w3.org/2000/svg";
@@ -852,42 +850,30 @@ function drawBoardArt(){
         (parent||art).appendChild(el);
         return el;
     };
-    // 漸層（水彩感：中心亮、邊緣略深）
     const defs=mk("defs",{});
-    const grads={
-        cream:[["0%","#fdf8ec"],["55%","#f5e6c8"],["100%","#e3cf9f"]],
-        gold:[["0%","#fffbe0"],["45%","#ffe89a"],["75%","#ffd24d"],["100%","#f5b81e"]],
-        dark:[["0%","#7a8494"],["55%","#4b5563"],["100%","#333d4f"]],
-        pink:[["0%","#ffd6ea"],["55%","#ff9ecf"],["100%","#ff5fa8"]]
-    };
-    for(const name in grads){
-        const g=mk("radialGradient",{id:"art"+name,cx:"50%",cy:"35%",r:"68%"},defs);
-        grads[name].forEach(([o,c])=>mk("stop",{offset:o,"stop-color":c},g));
+    const glow=mk("radialGradient",{id:"atlasGlow",cx:"50%",cy:"50%",r:"50%"},defs);
+    [["0%","rgba(201,169,99,.2)"],["55%","rgba(97,126,157,.08)"],["100%","rgba(8,20,34,0)"]]
+      .forEach(([offset,color])=>mk("stop",{offset,"stop-color":color},glow));
+    const filter=mk("filter",{id:"goldBlur",x:"-40%",y:"-40%",width:"180%",height:"180%"},defs);
+    mk("feGaussianBlur",{stdDeviation:"9"},filter);
+    mk("ellipse",{cx:1200,cy:825,rx:1080,ry:735,fill:"url(#atlasGlow)"});
+    // Hairline orbital rings frame the single loop without competing with playable stones.
+    [[980,620,"rgba(206,174,108,.26)",2],[1008,642,"rgba(206,174,108,.10)",1]].forEach(([rx,ry,stroke,width])=>
+      mk("ellipse",{cx:1200,cy:825,rx,ry,fill:"none",stroke,"stroke-width":width,"stroke-dasharray":width===2?"3 15":"2 22"}));
+    // Central compass medallion sits behind the LOVE goal tile.
+    [170,142,112].forEach((r,i)=>mk("circle",{cx:1200,cy:825,r,fill:"none",stroke:i===0?"rgba(215,184,116,.28)":"rgba(215,184,116,.16)","stroke-width":i===0?2:1}));
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8, r1=146, r2=i%2===0?164:154;
+      mk("line",{x1:1200+Math.cos(a)*r1,y1:825+Math.sin(a)*r1,x2:1200+Math.cos(a)*r2,y2:825+Math.sin(a)*r2,stroke:"rgba(224,194,132,.36)","stroke-width":i%2===0?2:1});
     }
-    const side={cream:"#a08a6a",gold:"#b8892a",dark:"#2e3748",pink:"#c4487a"};
-    const stroke={cream:"rgba(120,100,70,.35)",gold:"rgba(180,130,20,.55)",dark:"rgba(40,50,65,.5)",pink:"rgba(255,255,255,.55)"};
-    const kindOf=t=>t==="god"?"gold":t==="trial"?"dark":(t==="start"||t==="goal")?"pink":"cream";
-    spaces.forEach((space,index)=>{
-        const cx=sPoints[index].x, cy=sPoints[index].y;
-        const sh=space.shape, kind=kindOf(space.type);
-        const rot=space.rot||0;
-        // 遇見神格加一圈淡淡金光暈
-        if(space.type==="god"){
-            mk("ellipse",{cx,cy,rx:sh.len/2+14,ry:sh.wid/2+14,fill:"rgba(255,200,60,.28)"});
-        }
-        const drawShape=(dy,fill,sw)=>{
-            const g=mk("g",{transform:`translate(${cx} ${cy+dy}) rotate(${rot})`});
-            if(space.shape.cls==="shape-love"){
-                mk("path",{d:ART_HEART_D,transform:"translate(-120 -120)",fill,stroke:sw,"stroke-width":2},g);
-            }else if(space.shape.cls==="shape-start"){
-                mk("rect",{x:-sh.len/2,y:-sh.wid/2,width:sh.len,height:sh.wid,rx:sh.wid/2,fill,stroke:sw,"stroke-width":2},g);
-            }else{
-                mk("ellipse",{cx:0,cy:0,rx:sh.len/2,ry:sh.wid/2,fill,stroke:sw,"stroke-width":2},g);
-            }
-        };
-        drawShape(12,side[kind],side[kind]);   // 石頭厚度（往下 12px 的深色底）
-        drawShape(0,`url(#art${kind})`,stroke[kind]);
-    });
+    // Tiny compass points add crafted detail while leaving the tile labels readable.
+    [[1200,645],[1380,825],[1200,1005],[1020,825]].forEach(([x,y])=>mk("circle",{cx:x,cy:y,r:3,fill:"#d8ba78",opacity:.72}));
+    const rng=(()=>{let seed=20261205;return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};})();
+    for(let i=0;i<92;i++){
+      const x=60+rng()*2280,y=55+rng()*1540;
+      if(Math.hypot(x-1200,y-825)<210) continue;
+      mk("circle",{cx:x,cy:y,r:rng()>.92?2:1,fill:rng()>.5?"#e2c887":"#9eb3c7",opacity:.18+rng()*.28});
+    }
 }
 
 // -------------------------------
@@ -899,29 +885,16 @@ function drawBoardArt(){
 
 function drawRoads(){
 
-const pts = spaces.map(s=>({x:s.x+41, y:s.y+41}));
-
+const pts = spaces.slice(0,30).map(s=>({x:s.x+41, y:s.y+41}));
 let d = `M ${pts[0].x} ${pts[0].y}`;
-
-for(let i=0;i<pts.length-1;i++){
-
-    const p0=pts[Math.max(i-1,0)];
-
-    const p1=pts[i];
-
-    const p2=pts[i+1];
-
-    const p3=pts[Math.min(i+2,pts.length-1)];
-
-    const c1x=p1.x+(p2.x-p0.x)/6, c1y=p1.y+(p2.y-p0.y)/6;
-
-    const c2x=p2.x-(p3.x-p1.x)/6, c2y=p2.y-(p3.y-p1.y)/6;
-
+for(let i=0;i<pts.length;i++){
+    const p0=pts[(i-1+pts.length)%pts.length],p1=pts[i];
+    const p2=pts[(i+1)%pts.length],p3=pts[(i+2)%pts.length];
+    const c1x=p1.x+(p2.x-p0.x)/6,c1y=p1.y+(p2.y-p0.y)/6;
+    const c2x=p2.x-(p3.x-p1.x)/6,c2y=p2.y-(p3.y-p1.y)/6;
     d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
-
-    // 銜接路不畫任何 SVG 標記（2026-11-30：石橋已烘焙進棋盤圖本身，不再用物件拼裝）
-
 }
+d += " Z";
 
 const wall=document.createElementNS("http://www.w3.org/2000/svg","path");
 
