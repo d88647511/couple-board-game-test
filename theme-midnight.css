@@ -1,0 +1,670 @@
+/* =====================================================================
+   Midnight Atlas — opt-in visual theme for the existing Couple Board Game
+   Load after style.css and responsive.css. Visual-only overrides; no new
+   markup, layout model, or game behavior is introduced here.
+   ===================================================================== */
+
+:root {
+    color-scheme: dark;
+    --atlas-night: #091821;
+    --atlas-panel: rgba(13, 31, 39, .96);
+    --atlas-panel-raised: #132b34;
+    --atlas-edge: rgba(190, 137, 91, .58);
+    --atlas-brass: #c69a67;
+    --atlas-ivory: #f4eee1;
+    --atlas-muted: #b7c2bd;
+    --atlas-teal: #167f7b;
+    --atlas-teal-light: #37aaa0;
+    --atlas-coral: #db715f;
+    --atlas-coral-light: #f18c73;
+}
+
+/* Ambient page and fixed-height desktop top bar. Dimensions remain owned by
+   the existing layout styles; only color, contrast, and surface treatment change. */
+html {
+    background: var(--atlas-night);
+}
+
+body {
+    color: var(--atlas-ivory);
+    background:
+        radial-gradient(ellipse at 18% 18%, rgba(34, 91, 96, .22), transparent 42%),
+        radial-gradient(ellipse at 82% 78%, rgba(163, 105, 66, .12), transparent 38%),
+        linear-gradient(145deg, #081720, #102832 58%, #0a1c25);
+}
+
+#background-hearts,
+.drift-cloud {
+    opacity: .12;
+}
+
+.topBar {
+    background: linear-gradient(180deg, rgba(11, 28, 36, .98), rgba(15, 37, 44, .96));
+    border-bottom: 1px solid var(--atlas-edge);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .3);
+}
+
+.titleArea h1 {
+    color: var(--atlas-ivory);
+    text-shadow: 0 1px 10px rgba(55, 170, 160, .24);
+}
+
+.subtitle,
+#turnPanel .label {
+    color: #c7b89f;
+}
+
+#turnPanel {
+    background: rgba(8, 25, 32, .82);
+    border: 1px solid var(--atlas-edge);
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .22), inset 0 1px rgba(255, 255, 255, .035);
+}
+
+#currentTeam {
+    color: #f0c58e;
+}
+
+#qualityWrap {
+    color: var(--atlas-ivory);
+}
+
+#qualitySel,
+#camHomeBtn,
+#fpsBadge {
+    color: var(--atlas-ivory);
+    background: #102832;
+    border: 1px solid var(--atlas-edge);
+    border-radius: 7px;
+}
+
+/* Side cards: deep petrol surfaces, restrained copper keylines, soft-square corners. */
+#rightPanel {
+    background: rgba(6, 19, 26, .82);
+    border-left-color: rgba(190, 137, 91, .38);
+    scrollbar-color: #8f694a transparent;
+}
+
+.card {
+    color: var(--atlas-ivory);
+    background: linear-gradient(160deg, rgba(20, 43, 51, .98), rgba(12, 30, 38, .98));
+    border: 1px solid rgba(190, 137, 91, .42);
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .24), inset 0 1px rgba(255, 255, 255, .035);
+}
+
+.card h2 {
+    color: #edc18d;
+}
+
+.teamCountLabel {
+    color: var(--atlas-muted);
+}
+
+.teamCountLabel strong {
+    color: #f2bd83;
+}
+
+.teamCountBtn {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--atlas-edge);
+    border-radius: 9px;
+    color: var(--atlas-ivory);
+    background: #18363d;
+}
+
+.teamCountBtn:hover:not(:disabled) {
+    background: #225052;
+    border-color: var(--atlas-brass);
+}
+
+.teamInput input {
+    color: var(--atlas-ivory);
+    caret-color: var(--atlas-teal-light);
+    background: #091c24;
+    border: 1px solid rgba(190, 137, 91, .58);
+    border-radius: 7px;
+}
+
+.teamInput input::placeholder {
+    color: #9aa9a5;
+}
+
+.teamScore {
+    color: #efbd83;
+}
+
+/* Retain each team's established color identity, with a clear dark-surface edge. */
+.dot {
+    border: 2px solid rgba(244, 238, 225, .7);
+    box-shadow: 0 0 0 2px rgba(3, 13, 18, .65), 0 0 8px currentColor;
+}
+.dot.red { background: #ee7468; color: #ee7468; }
+.dot.blue { background: #48a9cc; color: #48a9cc; }
+.dot.green { background: #48b795; color: #48b795; }
+.dot.yellow { background: #e9bd67; color: #e9bd67; }
+.dot.purple { background: #a88bd0; color: #a88bd0; }
+
+/* Dice, question surface, and game-control hierarchy. */
+.face {
+    background: #e9e2d4;
+    border-color: #ba8b61;
+    border-radius: 9px;
+    box-shadow: inset 0 0 8px rgba(15, 32, 34, .15);
+}
+
+.pip { background: #153b42; }
+.face-1 .pip { background: var(--atlas-coral); }
+
+button {
+    min-height: 44px;
+    color: var(--atlas-ivory);
+    background: linear-gradient(135deg, #188c85, #126d70);
+    border: 1px solid rgba(115, 204, 189, .3);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .2);
+    transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+button:hover:not(:disabled) {
+    filter: none;
+    background: linear-gradient(135deg, #239e95, #197c7d);
+    border-color: rgba(153, 226, 211, .62);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .28);
+}
+
+button:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+/* Primary action: coral; forward/utility actions: petrol; scoring: teal. */
+#rollBtn,
+#startContinueBtn,
+#startNewBtn,
+#eventCloseBtn {
+    color: #fff8ef;
+    background: linear-gradient(135deg, var(--atlas-coral-light), #c65e50);
+    border-color: rgba(255, 199, 164, .55);
+    box-shadow: 0 5px 16px rgba(172, 73, 57, .28);
+}
+
+#rollBtn:hover:not(:disabled),
+#startContinueBtn:hover:not(:disabled),
+#startNewBtn:hover:not(:disabled),
+#eventCloseBtn:hover:not(:disabled) {
+    background: linear-gradient(135deg, #f3977b, #d56a57);
+}
+
+#nextBtn,
+#countdownBtn,
+#undoBtn,
+#winnerBtn,
+#showQuestionBtn,
+#revealSkipBtn,
+#cancelCountdownBtn,
+#camHomeBtn,
+#howToCloseBtn {
+    color: #d9f0e8;
+    background: #173b43;
+    border: 1px solid rgba(102, 184, 166, .55);
+    box-shadow: none;
+}
+
+#nextBtn:hover:not(:disabled),
+#countdownBtn:hover:not(:disabled),
+#undoBtn:hover:not(:disabled),
+#winnerBtn:hover:not(:disabled),
+#showQuestionBtn:hover:not(:disabled),
+#revealSkipBtn:hover:not(:disabled),
+#cancelCountdownBtn:hover:not(:disabled),
+#camHomeBtn:hover:not(:disabled),
+#howToCloseBtn:hover:not(:disabled) {
+    background: #205158;
+}
+
+#correctBtn,
+#excellentBtn,
+#startAnswerBtn,
+#revealScoreBtn {
+    color: #fff9ef;
+    background: linear-gradient(135deg, #188c85, #126d70);
+    border-color: rgba(115, 204, 189, .34);
+}
+
+#closeQuestionBtn,
+#closeWinner,
+#qrCloseBtn {
+    color: #f4d5c9;
+    background: #412c2b;
+    border: 1px solid rgba(219, 113, 95, .6);
+    box-shadow: none;
+}
+
+button:disabled,
+button:disabled:hover,
+.teamCountBtn:disabled {
+    opacity: .48;
+    cursor: not-allowed;
+    transform: none;
+    filter: none;
+    box-shadow: none;
+}
+
+button:focus-visible,
+.teamInput input:focus-visible,
+#qualitySel:focus-visible,
+.sideFootBtn:focus-visible {
+    outline: 3px solid #f1bd7e;
+    outline-offset: 3px;
+}
+
+.teamInput input:focus {
+    border-color: var(--atlas-teal-light);
+    box-shadow: 0 0 0 3px rgba(55, 170, 160, .2);
+}
+
+#questionBox {
+    color: var(--atlas-ivory);
+    background: linear-gradient(160deg, #102a33, #0b2029);
+    border: 1px solid var(--atlas-edge);
+    border-radius: 9px;
+}
+
+/* Side-foot actions are existing clickable spans; keep their compact layout. */
+.sideFoot {
+    background: rgba(7, 22, 29, .96);
+    border-top: 1px solid rgba(190, 137, 91, .28);
+}
+
+.sideFootBtn {
+    color: #d7c5a9;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+.sideFootBtn:hover {
+    color: #f1c58f;
+    background: rgba(198, 154, 103, .12);
+}
+
+/* QR modal: keep the generated code itself crisp on a light, scannable field. */
+.qrMiniBtn {
+    min-height: 44px;
+    color: #f1d3a9;
+    background: #102832;
+    border: 1px solid var(--atlas-edge);
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+.qrMiniLabel { color: #e4c398; }
+.qrHeart { color: var(--atlas-coral); }
+
+#qrOverlay,
+#questionOverlay,
+#eventOverlay,
+#winnerOverlay,
+#godOverlay,
+#trialOverlay,
+#trialFailOverlay,
+#howToModal {
+    background-color: rgba(3, 11, 16, .82);
+    background-image: radial-gradient(ellipse at 50% 25%, rgba(34, 91, 96, .2), transparent 58%);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+#qrCard,
+#questionCard,
+#eventCard,
+.howToCard {
+    color: var(--atlas-ivory);
+    background: linear-gradient(155deg, #17333b, #0e252e 72%);
+    border: 1px solid var(--atlas-edge);
+    border-radius: 12px;
+    box-shadow: 0 22px 64px rgba(0, 0, 0, .48), inset 0 1px rgba(255, 255, 255, .04);
+}
+
+#qrCard h2,
+#questionCard h2,
+#eventCard h2,
+.howToCard h2 {
+    color: #efc28c;
+}
+
+#qrBig.qrBox {
+    background: #fff;
+    border: 1px solid #d4c6ae;
+    border-radius: 8px;
+}
+
+#qrBig .qrHeart {
+    color: var(--atlas-coral);
+}
+
+#qrRoomCode {
+    color: #f0c890;
+}
+
+.qrHint,
+.howToCard p,
+.howToCard li {
+    color: #d9e0d8;
+}
+
+#qrCloseBtn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 8px;
+}
+
+.howToCard b { color: #f0c58e; }
+
+#questionOverlay,
+#eventOverlay {
+    background: rgba(3, 11, 16, .84);
+}
+
+#overlayQuestion,
+#eventText {
+    color: #f0eee5;
+}
+
+#eventTitle {
+    color: #f0c58e;
+}
+
+#eventEffect {
+    color: #b8e6d9;
+    background: rgba(22, 127, 123, .22);
+    border: 1px solid rgba(91, 183, 163, .35);
+    border-radius: 8px;
+}
+
+/* Countdown / reveal / winner overlays share the same night-sky visual language. */
+#countdownOverlay {
+    color: var(--atlas-ivory);
+    background: rgba(5, 19, 26, .94);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+#countdownNumber {
+    color: #f3d7ad;
+    text-shadow: 0 0 32px rgba(55, 170, 160, .35), 0 8px 24px rgba(0, 0, 0, .45);
+}
+
+.countdownProgress {
+    background: rgba(227, 219, 200, .18);
+    border: 1px solid rgba(190, 137, 91, .48);
+}
+
+#countdownProgressFill {
+    background: linear-gradient(90deg, var(--atlas-teal-light), var(--atlas-coral-light));
+}
+
+#cancelCountdownBtn {
+    color: var(--atlas-ivory);
+    background: #173b43;
+    border: 1px solid rgba(102, 184, 166, .5);
+}
+
+#revealOverlay {
+    color: var(--atlas-ivory);
+    background: radial-gradient(ellipse at 50% 0%, #17343b, #091a22 72%);
+}
+
+#revealTitle { color: #f0c58e; }
+
+.reveal-board {
+    color: var(--atlas-ivory);
+    background: linear-gradient(155deg, #17333b, #0e252e);
+    border: 1px solid var(--atlas-edge);
+    border-radius: 12px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, .3);
+}
+
+.reveal-who.husband { color: #70c4d8; }
+.reveal-who.wife { color: #f08c78; }
+.reveal-answer { color: #f1eee5; }
+.reveal-answer.empty { color: #aab8b5; }
+
+#revealScoreBtn {
+    background: linear-gradient(145deg, #188c85, #126d70);
+    border: 1px solid rgba(115, 204, 189, .45);
+    box-shadow: 0 8px 24px rgba(11, 112, 107, .28);
+}
+
+#winnerOverlay {
+    background: radial-gradient(ellipse at 50% 38%, rgba(31, 82, 83, .94), rgba(4, 15, 21, .98) 70%);
+}
+
+#winnerTitle { color: #f1c58e; }
+#winnerName { color: var(--atlas-ivory); }
+#winnerScore { color: #e7bd81; }
+
+/* Existing lobby/start UI only. The background asset is supplied separately;
+   the layered dark scrim improves contrast without covering or intercepting buttons. */
+#startScreen {
+    background-color: #081821;
+    background-image:
+        linear-gradient(180deg, rgba(5, 17, 23, .22) 0%, rgba(5, 17, 23, .14) 42%, rgba(5, 17, 23, .88) 100%),
+        url('./assets/midnight-atlas-bg.jpg') !important;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+#startScreen .startBtns {
+    position: absolute;
+    z-index: 2;
+    left: clamp(24px, 7vw, 104px);
+    bottom: clamp(28px, 9vh, 88px);
+    align-items: flex-start;
+}
+
+#startScreen .atlas-lobby-copy {
+    position: absolute;
+    z-index: 2;
+    top: clamp(40px, 14vh, 132px);
+    left: clamp(24px, 7vw, 104px);
+    max-width: min(460px, 48vw);
+    color: var(--atlas-ivory);
+    text-align: left;
+    text-shadow: 0 3px 22px rgba(0, 0, 0, .48);
+}
+
+#startScreen .atlas-eyebrow {
+    margin: 0 0 12px;
+    color: #e1b67e;
+    font-size: clamp(11px, 1.1vw, 14px);
+    font-weight: 700;
+    letter-spacing: .22em;
+}
+
+#startScreen .atlas-lobby-copy h2 {
+    margin: 0;
+    color: #f5efe3;
+    font-size: clamp(34px, 4.2vw, 58px);
+    font-weight: 900;
+    letter-spacing: .08em;
+    line-height: 1.22;
+}
+
+#startScreen .atlas-lobby-copy > p:last-child {
+    margin: 14px 0 0;
+    color: #d8e1dd;
+    font-size: clamp(14px, 1.45vw, 18px);
+    letter-spacing: .04em;
+}
+
+#musicBtn {
+    color: #f5f0e5;
+    background: linear-gradient(135deg, #188c85, #126d70);
+    border: 1px solid rgba(115, 204, 189, .36);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .24);
+}
+
+#musicBtn:hover:not(:disabled) {
+    background: linear-gradient(135deg, #209d94, #177d7c);
+}
+
+.startBtn {
+    min-height: 52px;
+    border-radius: 8px;
+    letter-spacing: 1px;
+}
+
+.startBtn.primary {
+    color: #fff8ef;
+    background: linear-gradient(135deg, var(--atlas-coral-light), #c65e50);
+    border: 1px solid rgba(255, 199, 164, .55);
+    box-shadow: 0 7px 20px rgba(0, 0, 0, .3);
+}
+
+.startBtn.primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #f3977b, #d56a57);
+}
+
+.startBtn.ghost {
+    color: #e2d4ba;
+    background: rgba(13, 35, 43, .94);
+    border: 1px solid var(--atlas-edge);
+    box-shadow: 0 5px 18px rgba(0, 0, 0, .32);
+}
+
+.startBtn.ghost:hover:not(:disabled) {
+    background: #1a4148;
+}
+
+/* 2D fallback board and DOM pawns: restrained night framing; do not touch the
+   Three.js canvas or its rendering. Geometry, movement, and touch behavior stay intact. */
+#boardContainer {
+    filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .28));
+}
+
+#boardImg {
+    filter: hue-rotate(166deg) saturate(.76) brightness(.54) contrast(1.2);
+}
+
+body:not(.mode-3d) .space {
+    background: linear-gradient(155deg, rgba(30, 64, 74, .97), rgba(10, 29, 39, .98));
+    border: 1px solid rgba(203, 151, 94, .56);
+    border-radius: 16px;
+    box-shadow: inset 0 1px rgba(255, 246, 222, .11), inset 0 -5px 9px rgba(0, 0, 0, .24),
+        0 5px 0 rgba(4, 16, 22, .86), 0 11px 18px rgba(0, 0, 0, .28);
+}
+
+body:not(.mode-3d) .space-num {
+    color: #f0c582;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, .7);
+}
+
+body:not(.mode-3d) .space-name {
+    color: #f1ece1;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, .8);
+}
+
+.piece-shadow {
+    background: radial-gradient(ellipse, rgba(3, 15, 20, .48) 0%, rgba(3, 15, 20, .2) 55%, transparent 72%);
+}
+
+.piece-ring {
+    border-color: rgba(231, 190, 126, .98);
+    box-shadow: 0 0 14px rgba(224, 176, 108, .65), 0 0 7px rgba(245, 238, 225, .45), inset 0 0 9px rgba(224, 176, 108, .22);
+}
+
+/* Keep the WebGL viewport explicitly filling its existing parent; canvas styles
+   remain untouched so renderer sizing and pointer/touch input are preserved. */
+#board3d {
+    width: 100%;
+    height: 100%;
+}
+
+/* Accessible scrollbar contrast without changing scroll containers or overflow. */
+::-webkit-scrollbar-thumb {
+    background: #806448;
+    border-radius: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(5, 18, 24, .28);
+}
+
+@media (max-width: 640px) {
+    .topBar {
+        gap: 6px;
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    .couple-avatar {
+        flex: 0 0 32px;
+        width: 32px;
+        height: 32px;
+    }
+
+    .titleArea {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .titleArea h1 {
+        font-size: clamp(13px, 3.6vw, 15px);
+        letter-spacing: 0;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    #turnPanel {
+        flex: 0 0 auto;
+        padding: 4px 8px;
+    }
+
+    #currentTeam { font-size: 14px; }
+    #qualityWrap { gap: 4px; }
+    #qualitySel { max-width: 64px; }
+    #camHomeBtn { font-size: 11px; padding: 4px 5px; }
+}
+
+@media (max-width: 380px) {
+    .couple-avatar {
+        flex-basis: 28px;
+        width: 28px;
+        height: 28px;
+    }
+
+    .titleArea h1 { font-size: 12px; }
+    #turnPanel { padding: 4px 6px; }
+    #qualitySel { max-width: 56px; }
+}
+
+@media (max-width: 700px) {
+    #startScreen .atlas-lobby-copy {
+        top: max(36px, 9vh);
+        left: 24px;
+        max-width: calc(100vw - 48px);
+    }
+
+    #startScreen .atlas-lobby-copy h2 {
+        font-size: clamp(30px, 8vw, 42px);
+    }
+
+    #startScreen .startBtns {
+        left: 24px;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
+        gap: 10px;
+    }
+
+    #startScreen .startBtn {
+        width: min(270px, calc(100vw - 48px));
+        min-height: 50px;
+        font-size: 16px;
+    }
+}
