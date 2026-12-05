@@ -522,6 +522,7 @@ let ROOM_CODE = "";
 
 // 目前題目的 qid（作答同步用）與收到的答案快取
 let currentQid = 0;
+let questionPushedAt = 0; // D16：本題推送時間（主機時鐘），開獎寬鬆比對用
 // D13：目前題目的 deadline（serverNow 毫秒；pushQuestionToFirebase 設定，開獎／計分／Undo 時清零），
 // 存檔時一起存，重整後可判斷題目是否還在 20 秒內、恢復倒數
 let currentDeadline = 0;
@@ -1393,6 +1394,7 @@ function pushQuestionToFirebase(){
     if(!text) return;
     const qid=Date.now();
     currentQid=qid;
+    questionPushedAt=Date.now(); // D16：記下推送時間，供開獎寬鬆比對
     const deadline=serverNow()+20000; // D2：用伺服器校正時間，不用本地 Date.now()（qid 仍用 Date.now()，只是唯一識別）
     currentDeadline=deadline; // D13：存下 deadline，重整後可恢復倒數
     set(ref(db,"rooms/"+ROOM_CODE+"/question"),{
@@ -1451,6 +1453,18 @@ document.getElementById("showQuestionBtn").addEventListener("click",()=>{
 correctBtn.onclick=()=>{ scoreCurrentTeam(1); questionOverlay.classList.remove("show"); };
 excellentBtn.onclick=()=>{ scoreCurrentTeam(2); questionOverlay.classList.remove("show"); };
 
+// D16（2026-12-05）：開獎取答案——題號對上就用；對不上時，只要是本題推送後才寫入的
+// 也顯示，不直接判未作答（主持人重推題目後，先送出的答案不再被過濾掉）。
+// 手機時鐘與主機可能差幾秒，留 15 秒寬容。
+function _pickAnswer(entry){
+    if(!entry||typeof entry!=="object") return "";
+    const text=(entry.text||"").trim();
+    if(!text) return "";
+    if(entry.qid===currentQid) return text;
+    if(questionPushedAt&&entry.at&&entry.at>=questionPushedAt-15000) return text;
+    return "";
+}
+
 // 開獎：把雙方答案顯示在開獎畫面（未作答顯示空白）
 function showReveal(){
     currentDeadline=0; // D13：已開獎，題目結束，重整不再恢復倒數
@@ -1461,8 +1475,8 @@ function showReveal(){
     if(!title||!husEl||!wifeEl||!overlay) return;
     title.textContent=(overlayQuestion.textContent||"").trim();
     const teamAns=(answersCache&&answersCache[currentTeam])||{};
-    const hus=(teamAns.husband&&teamAns.husband.qid===currentQid)?(teamAns.husband.text||""):"";
-    const wife=(teamAns.wife&&teamAns.wife.qid===currentQid)?(teamAns.wife.text||""):"";
+    const hus=_pickAnswer(teamAns.husband);
+    const wife=_pickAnswer(teamAns.wife);
     if(hus){ husEl.textContent=hus; husEl.classList.remove("empty"); }
     else { husEl.textContent="（未作答）"; husEl.classList.add("empty"); }
     if(wife){ wifeEl.textContent=wife; wifeEl.classList.remove("empty"); }
@@ -2285,6 +2299,14 @@ document.getElementById("cancelCountdownBtn").addEventListener("click",()=>{
 
 let countdownTimer=null;
 
+// D16：倒數時顯示本隊收件狀態（老公／老婆誰已送出），主機一眼看得到
+function updateCountdownRecv(){
+    const el=document.getElementById("countdownRecv");
+    if(!el) return;
+    const teamAns=(answersCache&&answersCache[currentTeam])||{};
+    el.textContent="已收到：老公 "+(_pickAnswer(teamAns.husband)?"✓":"✗")+"　老婆 "+(_pickAnswer(teamAns.wife)?"✓":"✗");
+}
+
 function startCountdown(resumeSeconds){
     if(!pendingQuestion) return;
     if(countdownTimer){ clearInterval(countdownTimer); countdownTimer=null; }
@@ -2302,6 +2324,7 @@ overlay.classList.add("show");
 
 countdownNumber.textContent=time;
 setCountdownProgress(time);
+updateCountdownRecv();
 
 countdownTimer=setInterval(()=>{
 
@@ -2345,12 +2368,12 @@ showReveal();
 
 }
 
-// 目前這隊的夫妻是否都已送出本題答案
+// 目前這隊的夫妻是否都已送出本題答案（D16：用 _pickAnswer，與開獎同一標準）
 function bothAnswered(){
     if(!currentQid) return false;
     const teamAns=(answersCache&&answersCache[currentTeam])||{};
-    const hus=teamAns.husband&&teamAns.husband.qid===currentQid;
-    const wife=teamAns.wife&&teamAns.wife.qid===currentQid;
+    const hus=_pickAnswer(teamAns.husband);
+    const wife=_pickAnswer(teamAns.wife);
     return !!(hus&&wife);
 }
 
@@ -3387,9 +3410,14 @@ closeWinner.onclick=()=>{
     // 作答同步：監聽手機送出的答案，快取起來供開獎畫面使用
     onValue(ref(db, "rooms/" + ROOM_CODE + "/answers"), (snap) => {
         answersCache = snap.val() || {};
+        updateCountdownRecv();
         // 夫妻都答完就提前結束倒數、直接開獎
         if(countdownTimer && bothAnswered()){
             finishCountdownEarly();
+        }
+        // D16（2026-12-05）：開獎畫面已顯示時，晚到的答案也要即時補上重畫
+        if(document.getElementById("revealOverlay")?.classList.contains("show")){
+            showReveal();
         }
     });
 

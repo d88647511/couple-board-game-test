@@ -405,6 +405,7 @@ function startQuestion(q) {
   answerInput.value = '';
   answerInput.disabled = false;
   submitBtn.disabled = false;
+  sentMsg.textContent = '✓ 已送出，等另一半'; // D16：新題目來了，把上次的錯誤提示清掉
   sentMsg.classList.remove('show');
   submitted = false;
   show('answer');
@@ -416,14 +417,29 @@ submitBtn.addEventListener('click', function () {
   if (submitted) return;
   submitted = true;
   lockAnswer();
-  sentMsg.classList.add('show');
-  // 答案寫入 Firebase（大螢幕開獎時讀取）
+  // 答案寫入 Firebase（大螢幕開獎時讀取）；寫入成功才顯示「已送出」，
+  // 失敗時顯示錯誤並解鎖重送（D16：避免手機以為送出、主機卻沒收到）
   if (ROOM && currentQid) {
     set(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx + "/" + role), {
       text: answerInput.value.trim(),
       qid: currentQid,
       at: Date.now()
-    }).catch(function (e) { console.warn("答案送出失敗", e); });
+    }).then(function () {
+      sentMsg.classList.add('show');
+    }).catch(function (e) {
+      console.warn("答案送出失敗", e);
+      submitted = false;
+      answerInput.disabled = false;
+      submitBtn.disabled = false;
+      sentMsg.textContent = '⚠️ 送出失敗，請檢查網路後再按一次送出';
+      sentMsg.classList.add('show');
+    });
+  } else {
+    submitted = false;
+    answerInput.disabled = false;
+    submitBtn.disabled = false;
+    sentMsg.textContent = '⚠️ 還沒收到題目，請等主持人開始作答後再送出';
+    sentMsg.classList.add('show');
   }
 });
 
