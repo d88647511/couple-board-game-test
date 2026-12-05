@@ -315,16 +315,38 @@ function pebbleTexture(base, dark, light){
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// 低圓頂鵝卵石：平面圓＋頂部微隆（高 0.02，幾乎是平的），UV 是正投影，
-// 水彩貼圖不會像球面那樣被拉扯；圓頂壓得越扁，頂面反光越弱
+// 水彩浮雕鵝卵石：多圈圓頂網格＋正投影 UV，保留手繪紋理且曲面可受光
 function makePebbleGeo(radius, height){
-  const geo = new THREE.CircleGeometry(radius, 48);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++){
-    const x = pos.getX(i), y = pos.getY(i);
-    const r = Math.min(1, Math.hypot(x, y) / radius);
-    pos.setZ(i, height * Math.pow(Math.cos(r * Math.PI / 2), 0.8));
+  const angularSegments = 64, radialSegments = 10;
+  const positions = [0, 0, height], uvs = [0.5, 0.5], indices = [];
+  for (let ring = 1; ring <= radialSegments; ring++){
+    const r = ring / radialSegments;
+    const z = height * Math.pow(Math.cos(r * Math.PI / 2), 0.8);
+    for (let seg = 0; seg < angularSegments; seg++){
+      const a = seg * Math.PI * 2 / angularSegments;
+      const x = radius * r * Math.cos(a), y = radius * r * Math.sin(a);
+      positions.push(x, y, z);
+      uvs.push(x / (2 * radius) + 0.5, y / (2 * radius) + 0.5);
+    }
   }
+  for (let seg = 0; seg < angularSegments; seg++){
+    const next = (seg + 1) % angularSegments;
+    indices.push(0, 1 + seg, 1 + next);
+  }
+  for (let ring = 1; ring < radialSegments; ring++){
+    const inner = 1 + (ring - 1) * angularSegments;
+    const outer = inner + angularSegments;
+    for (let seg = 0; seg < angularSegments; seg++){
+      const next = (seg + 1) % angularSegments;
+      const a = inner + seg, b = outer + seg;
+      const c = outer + next, d = inner + next;
+      indices.push(a, b, c, a, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
   geo.computeVertexNormals();
   geo.rotateX(-Math.PI / 2);
   return geo;
@@ -487,11 +509,10 @@ export function init3D(){
     addCloud(x, 11.3 + cloudRng() * 1.6, 6 + cloudRng() * 4, 0.45 + cloudRng() * 0.25);
   }
 
-  // ---- 格子：低圓頂水彩鵝卵石（平面 UV＋暈染貼圖），不是亮面球體 ----
+  // ---- 格子：柔和浮雕水彩鵝卵石（平面 UV＋暈染貼圖），不是亮面球體 ----
   const glowTex = glowTexture();
-  const tileGeo = makePebbleGeo(0.88, 0.009);
-  // 各類格子的水彩配色：再壓淡壓灰，格子是半透明水彩洗色（見下方 opacity），
-  // 畫上的鵝卵石會從底下透出來，格子看起來是畫在石頭上的 tint，不是貼紙
+  const tileGeo = makePebbleGeo(0.88, 0.18);
+  // 保留底下的手繪鵝卵石，同時讓圓頂受光形成可辨識的浮雕，而不是像平面貼紙
   const PEBBLE = {
     cream: ['#e9dfc6', '#cfbd97', '#f8f1de'],
     memory: ['#ecdde2', '#d5b3c2', '#f9eef2'],
@@ -504,11 +525,10 @@ export function init3D(){
     start: ['#eeb9cf', '#cf93ac', '#f8d5e4'],
     goal: ['#ee9ec0', '#cc6a94', '#f9c2d8'],
   };
-  // 格子不透明度：半透明，底下的畫的鵝卵石透出來才像畫上去的；
-  // 神格／試煉靠色相（暗啞金／炭灰）認，不靠飽和度跟不透明度
+  // 頂面維持半透明水彩；分類色與浮雕由底下的手繪圖、光影共同呈現
   const PEBBLE_OPACITY = {
-    cream: 0.24, memory: 0.24, god: 0.31, trial: 0.27, event: 0.24,
-    gift: 0.27, love: 0.24, fun: 0.25, start: 0.29, goal: 0.33,
+    cream: 0.31, memory: 0.32, god: 0.38, trial: 0.35, event: 0.32,
+    gift: 0.35, love: 0.32, fun: 0.33, start: 0.37, goal: 0.41,
   };
   const tileMats = {};
   Object.keys(PEBBLE).forEach((k) => {
@@ -519,6 +539,15 @@ export function init3D(){
       transparent: true, opacity: PEBBLE_OPACITY[k] || 0.6,
       emissive: k === 'god' ? 0x1a1204 : k === 'goal' ? 0x881144 : 0x000000,
       emissiveIntensity: k === 'god' ? 0.08 : k === 'goal' ? 0.15 : 0,
+    });
+  });
+  // 同色系短側壁貼著棋盤圖，讓低畫質下也能看見棋格厚度，不用硬描邊
+  const tileSideGeo = new THREE.CylinderGeometry(0.88, 0.88, 0.1, 48, 1, true);
+  const tileSideMats = {};
+  Object.keys(PEBBLE).forEach((k) => {
+    tileSideMats[k] = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(PEBBLE[k][1]).multiplyScalar(0.88),
+      roughness: 0.96, metalness: 0, transparent: true, opacity: 0.82,
     });
   });
   const tiles = [];       // {mesh, type, index, world:{x,z}}
@@ -545,9 +574,13 @@ export function init3D(){
     const m = new THREE.Mesh(tileGeo, tileMats[type] || tileMats.cream);
     const bsx = big ? 1.35 : 1.06, bsz = big ? 1.05 : 0.78;
     m.scale.set(bsx, 1, bsz);
-    m.position.set(world.x, 0.02, world.z);
+    m.position.set(world.x, 0.05, world.z);
     m.rotation.y = -rot * Math.PI / 180;
     m.receiveShadow = true;
+    m.castShadow = true;
+    const side = new THREE.Mesh(tileSideGeo, tileSideMats[type] || tileSideMats.cream);
+    side.position.y = -0.05; // 側壁自棋盤平面 -0.05 延伸至圓頂邊緣 0.05
+    m.add(side);
     scene.add(m);
     tiles[idx] = { mesh: m, type, index: idx, world,
       radius: 0.88 * Math.max(bsx, bsz), baseScale: { x: bsx, z: bsz } };
@@ -579,8 +612,8 @@ export function init3D(){
     scene.add(heart);
   }
 
-  // 地面高度：棋盤圖平面 -0.05，格子頂面 0.02 + 圓頂高（圓頂已壓扁到 0.009）；
-  // 人偶、金圈、軟影都踩在這個高度上，格子圓頂再也不會把金圈吃掉
+  // 地面高度：棋盤圖平面 -0.05，側壁頂緣 0.05、圓頂高 0.18；
+  // 人偶、金圈、軟影都踩在實際圓頂上，不會埋進格子或浮在棋盤上
   function groundHeightAt(x, z){
     let h = -0.05;
     for (let i = 0; i < tiles.length; i++){
@@ -588,7 +621,7 @@ export function init3D(){
       if (!tl) continue;
       const d = Math.hypot(x - tl.world.x, z - tl.world.z) / tl.radius;
       if (d < 1){
-        h = Math.max(h, 0.02 + 0.009 * Math.pow(Math.cos(d * Math.PI / 2), 0.8));
+        h = Math.max(h, 0.05 + 0.18 * Math.pow(Math.cos(d * Math.PI / 2), 0.8));
       }
     }
     return h;
@@ -704,8 +737,8 @@ export function init3D(){
     particles.visible = true; particles.material.opacity = 1; particleT = 0;
   }
 
-  // ---- 自製輕量鏡頭：拖曳平移（視角固定 45 度不轉）、滾輪縮放、跟隨人偶 ----
-  const orbit = { theta: 0, phi: 0.695, radius: 20, tTheta: 0, tPhi: 0.695, tRadius: 20 };
+  // ---- 自製輕量鏡頭：拖曳平移（視角固定約 34 度不轉）、滾輪縮放、跟隨人偶 ----
+  const orbit = { theta: 0, phi: 0.98, radius: 20, tTheta: 0, tPhi: 0.98, tRadius: 20 };
   const orbitTarget = new THREE.Vector3(0, 0, 0.8);
   const followTarget = new THREE.Vector3(0, 0, 0.8);
   function homeRadius(){
@@ -713,7 +746,7 @@ export function init3D(){
     return a < 0.8 ? 31 : a < 1.1 ? 27 : 20;
   }
   function resetCamera(){
-    orbit.tTheta = 0; orbit.tPhi = 0.695; orbit.tRadius = homeRadius();
+    orbit.tTheta = 0; orbit.tPhi = 0.98; orbit.tRadius = homeRadius();
     orbitTarget.set(0, 0, 0.8); followTarget.set(0, 0, 0.8);
   }
   function updateCamera(){
