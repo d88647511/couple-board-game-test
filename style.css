@@ -3885,3 +3885,42 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
 .space:not(.god):not(.trial):not(.start):not(.goal) .space-icon svg{
   filter:drop-shadow(0 2px 3px rgba(90,50,70,.22));
 }
+
+/* =========================
+   櫻花封面開始畫面（2026-12-06）：三個按鈕改橫排玻璃底座，不擋畫面中央夫妻
+   ========================= */
+#startScreen .startBtns{
+    flex-direction:row;
+    gap:12px;
+    padding:14px 16px;
+    margin-bottom:5vh;
+    background:rgba(255,251,248,.55);
+    -webkit-backdrop-filter:blur(8px);
+    backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.65);
+    border-radius:999px;
+    box-shadow:0 8px 28px rgba(90,30,50,.18);
+}
+#startScreen .startBtn{
+    width:auto;
+    min-width:170px;
+    padding:12px 26px;
+    font-size:18px;
+}
+#startScreen .startBtn.ghost{
+    background:rgba(255,240,244,.92);
+    color:#a04a68;
+}
+@media (max-width:640px){
+    #startScreen .startBtns{
+        flex-direction:column;
+        gap:10px;
+        border-radius:28px;
+        padding:14px 16px;
+        margin-bottom:4vh;
+    }
+    #startScreen .startBtn{
+        width:min(280px,76vw);
+        min-width:0;
+    }
+}
