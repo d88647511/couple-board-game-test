@@ -536,10 +536,11 @@ export function init3D(){
     5: [Math.PI / 2, 0, 0], 3: [0, 0, Math.PI / 2], 4: [0, 0, -Math.PI / 2],
   };
   function diceRestPos(){
-    // 骰子滾動區＝棋盤正中央（LOVE 終點那一圈），壓到終點格沒關係，不壓其他格
-    const love = tiles[30];
-    if (love) return new THREE.Vector3(love.world.x, 0.55, love.world.z);
-    return new THREE.Vector3(0, 0.55, 0.8);
+    // 骰子滾動區＝當前隊人偶正下方（畫面下方＝+z 靠鏡頭那側，視角固定不轉），
+    // 離人偶約 1.5（約 2/3 格距），不壓人偶、不壓格子；
+    // 人偶在最底列時 z 夾在棋盤圖內（≤6.4），不掉出棋盤外。
+    const cur = currentPawnWorld();
+    return new THREE.Vector3(cur.x, 0.55, Math.min(cur.z + 1.5, 6.4));
   }
 
   // ---- 神格特效：光柱＋上升金粉 ----
@@ -581,14 +582,24 @@ export function init3D(){
     const a = viewport.clientWidth / Math.max(1, viewport.clientHeight);
     return a < 0.8 ? 31 : a < 1.1 ? 27 : 20;
   }
+  // 聚焦半徑（跟隨人偶時的拉近距離，約為遠景 homeRadius 的一半）：
+  // 手機直式 16、窄螢幕 14、桌機 12——人偶夠大、附近幾格也看得見。
+  // 只在 follow-cam 期間把目標半徑設成這個值（updateCamera 會平滑拉近）；
+  // 跟隨結束後半徑留在聚焦值（不彈回遠景），按「全景」才回遠景。
+  function focusRadius(){
+    const a = viewport.clientWidth / Math.max(1, viewport.clientHeight);
+    return a < 0.8 ? 16 : a < 1.1 ? 14 : 12;
+  }
   function resetCamera(){
     orbit.tTheta = 0; orbit.tPhi = 0.98; orbit.tRadius = homeRadius();
     orbitTarget.set(0, 0, 0.8); followTarget.set(0, 0, 0.8);
   }
-  function updateCamera(){
-    orbit.theta += (orbit.tTheta - orbit.theta) * 0.12;
-    orbit.phi += (orbit.tPhi - orbit.phi) * 0.12;
-    orbit.radius += (orbit.tRadius - orbit.radius) * 0.12;
+  function updateCamera(dt){
+    // 幀率無關的平滑（dt 是秒）：60fps 時約等於舊的 0.12／幀，慢機器（電視 9 FPS）也不會拖慢鏡頭
+    const k = 1 - Math.exp(-dt * 8);
+    orbit.theta += (orbit.tTheta - orbit.theta) * k;
+    orbit.phi += (orbit.tPhi - orbit.phi) * k;
+    orbit.radius += (orbit.tRadius - orbit.radius) * k;
     const sp = Math.sin(orbit.phi), cp = Math.cos(orbit.phi);
     camera.position.set(
       orbitTarget.x + orbit.radius * sp * Math.sin(orbit.theta),
@@ -875,13 +886,14 @@ export function init3D(){
       diceMats.forEach(m => { m.opacity = op; });
     }
 
-    // 鏡頭：跟隨中就跟著當前隊人偶，否則停在原地（雙指／拖曳可自由看）
+    // 鏡頭：跟隨中就跟著當前隊人偶並拉近（聚焦半徑），否則停在原地（雙指／拖曳可自由看）
     if (viewport.classList.contains('follow-cam')){
       const cur = currentPawnWorld();
       followTarget.set(cur.x, 0, cur.z);
+      orbit.tRadius = focusRadius();
     }
-    orbitTarget.lerp(followTarget, 0.045);
-    updateCamera();
+    orbitTarget.lerp(followTarget, 1 - Math.exp(-dt * 3.5));
+    updateCamera(dt);
     renderer.render(scene, camera);
 
     // FPS：用真實時間算（capped dt 會在慢機器上灌水）
@@ -976,6 +988,7 @@ export function init3D(){
     resetCamera,
     burstGod,
     diceVisible: () => diceMesh.visible,
+    dicePos: () => ({ x: diceMesh.position.x, y: diceMesh.position.y, z: diceMesh.position.z }),
     pawnFrame: (i) => (pawns[i] ? pawns[i].frame : -1),
     pawnHasSprite: (i) => !!(pawns[i] && pawns[i].sprite),
   };

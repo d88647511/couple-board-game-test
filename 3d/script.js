@@ -3476,7 +3476,7 @@ restoreGame();
 // -------------------------------
 (async () => {
   try {
-    const m = await import('./board3d.js?v=1');
+    const m = await import('./board3d.js?v=2');
     if (typeof m.webglAvailable === 'function' && !m.webglAvailable()) {
       console.log('[3D] WebGL 不可用，維持 2D 版');
       return;
