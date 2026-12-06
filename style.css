@@ -4003,3 +4003,224 @@ button{background:linear-gradient(135deg,#2a9d8f,#1d7a6e);box-shadow:0 8px 18px 
 
 /* 音樂鈕有自己的 #musicBtn 粉紅規則（ID 權重高於通用 button），要單獨蓋掉 */
 #musicBtn{background:linear-gradient(135deg,#2a9d8f,#1d7a6e);border:2px solid #c9a227;box-shadow:0 8px 18px rgba(29,122,110,.35);}
+
+/* =========================
+   GENSHIN v2：金幣格子（2026-12-05，對照蒙德設計圖重做）
+   圓形徽章＋金邊雙環＋緞帶名牌；座標已等弧長重排（間距 ≥190px）
+   ========================= */
+/* 幣面：象牙白放射漸層，金邊雙環，厚幣邊＋投影 */
+.space{
+    border-radius:50% !important;
+    background:radial-gradient(circle at 35% 30%, #fffdf4 0%, #fbf3dd 45%, #f0e2bd 78%, #e3d0a0 100%) !important;
+    border:3px solid #c9a227 !important;
+    box-shadow:
+        inset 0 0 0 2px #f6e27a,
+        inset 0 0 0 4px rgba(201,162,39,.45),
+        inset 0 6px 10px rgba(255,255,255,.9),
+        inset 0 -8px 12px rgba(150,110,40,.16),
+        0 8px 0 rgba(160,130,60,.5),
+        0 14px 18px rgba(0,0,0,.22) !important;
+}
+/* 一般格統一象牙幣面（設計圖：一般格不分色，圖示辨識類型） */
+.space.memory,.space.fun,.space.gift{
+    background:radial-gradient(circle at 35% 30%, #fffdf4 0%, #fbf3dd 45%, #f0e2bd 78%, #e3d0a0 100%) !important;
+}
+/* 幣內佈局：數字在上、圖示居中、緞帶在下 */
+.space-inner{
+    justify-content:space-between !important;
+    padding:24px 0 22px !important;
+    box-sizing:border-box !important;
+}
+/* 數字：金色襯線大字（設計圖的幣面數字） */
+.space:not(.god):not(.trial):not(.start):not(.goal) .space-num{
+    font-family:Georgia,'Times New Roman',serif !important;
+    font-size:38px !important;
+    line-height:40px !important;
+    font-weight:700 !important;
+    color:#a67c1a !important;
+    background:transparent !important;
+    border:none !important;
+    padding:0 !important;
+    min-width:0 !important;
+    box-shadow:none !important;
+    text-shadow:0 1px 0 rgba(255,255,255,.7), 0 2px 2px rgba(120,90,20,.25) !important;
+}
+/* 名牌：深青緞帶（兩端尖角），白字 */
+.space:not(.god):not(.trial):not(.start):not(.goal) .space-name{
+    font-size:13px !important;
+    font-weight:800 !important;
+    letter-spacing:1px !important;
+    white-space:nowrap !important;
+    color:#fff !important;
+    background:linear-gradient(180deg,#1d8a7d,#14655c) !important;
+    padding:4px 16px !important;
+    max-width:92% !important;
+    border-radius:0 !important;
+    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%) !important;
+    box-shadow:none !important;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.3)) !important;
+    text-shadow:0 1px 2px rgba(0,0,0,.35) !important;
+}
+.space-icon{width:34px !important;height:34px !important;}
+.space-icon svg{filter:drop-shadow(0 2px 2px rgba(120,90,20,.25)) !important;}
+/* 遇見神：金幣面＋深銅數字＋青緞帶 */
+.space.god{
+    background:radial-gradient(circle at 35% 30%, #fff3b0 0%, #ffe89a 40%, #f5c542 70%, #d4a017 100%) !important;
+    border-color:#a67c1a !important;
+    box-shadow:
+        inset 0 0 0 2px #f6e27a,
+        inset 0 0 0 4px rgba(166,124,26,.5),
+        inset 0 6px 10px rgba(255,255,255,.85),
+        inset 0 -8px 12px rgba(120,80,10,.25),
+        0 8px 0 rgba(140,110,30,.55),
+        0 14px 18px rgba(0,0,0,.22) !important;
+}
+.space.god::after{border-radius:50% !important;}
+.space.god .space-num{
+    font-family:Georgia,'Times New Roman',serif !important;
+    font-size:38px !important;
+    line-height:40px !important;
+    font-weight:700 !important;
+    color:#6b4e00 !important;
+    background:transparent !important;
+    border:none !important;
+    padding:0 !important;
+    min-width:0 !important;
+    box-shadow:none !important;
+    text-shadow:0 1px 0 rgba(255,255,255,.6) !important;
+}
+.space.god .space-name{
+    font-size:13px !important;
+    font-weight:800 !important;
+    letter-spacing:1px !important;
+    white-space:nowrap !important;
+    color:#fff !important;
+    background:linear-gradient(180deg,#1d8a7d,#14655c) !important;
+    padding:4px 16px !important;
+    max-width:92% !important;
+    border-radius:0 !important;
+    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%) !important;
+    box-shadow:none !important;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.3)) !important;
+    text-shadow:0 1px 2px rgba(0,0,0,.35) !important;
+}
+/* 婚姻試煉：深底幣面＋金數字＋金緞帶 */
+.space.trial{
+    background:radial-gradient(circle at 35% 30%, #4a5568 0%, #2d3748 45%, #171e28 80%, #0f141c 100%) !important;
+    border-color:#c9a227 !important;
+    box-shadow:
+        inset 0 0 0 2px rgba(246,226,122,.85),
+        inset 0 0 0 4px rgba(201,162,39,.4),
+        inset 0 6px 10px rgba(255,255,255,.18),
+        inset 0 -8px 12px rgba(0,0,0,.5),
+        0 8px 0 rgba(0,0,0,.6),
+        0 14px 18px rgba(0,0,0,.3) !important;
+}
+.space.trial .space-num{
+    font-family:Georgia,'Times New Roman',serif !important;
+    font-size:38px !important;
+    line-height:40px !important;
+    font-weight:700 !important;
+    color:#f5c542 !important;
+    background:transparent !important;
+    border:none !important;
+    padding:0 !important;
+    min-width:0 !important;
+    box-shadow:none !important;
+    text-shadow:0 1px 2px rgba(0,0,0,.6) !important;
+}
+.space.trial .space-name{
+    font-size:13px !important;
+    font-weight:800 !important;
+    letter-spacing:1px !important;
+    white-space:nowrap !important;
+    color:#2d2a12 !important;
+    background:linear-gradient(180deg,#f0cd6b,#c9a227) !important;
+    padding:4px 16px !important;
+    max-width:92% !important;
+    border-radius:0 !important;
+    clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%) !important;
+    box-shadow:none !important;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)) !important;
+    text-shadow:0 1px 0 rgba(255,255,255,.5) !important;
+}
+/* START：青幣面＋白字 */
+.space.start{
+    background:radial-gradient(circle at 35% 30%, #5cc8b8 0%, #2a9d8f 45%, #1d7a6e 75%, #14655c 100%) !important;
+    border-color:#c9a227 !important;
+    box-shadow:
+        inset 0 0 0 2px #f6e27a,
+        inset 0 0 0 4px rgba(201,162,39,.45),
+        inset 0 6px 10px rgba(255,255,255,.5),
+        inset 0 -8px 12px rgba(0,0,0,.2),
+        0 8px 0 rgba(20,101,92,.55),
+        0 14px 18px rgba(0,0,0,.22) !important;
+}
+.space.start .space-big{width:84px !important;height:84px !important;}
+.space.start .space-name{
+    background:transparent !important;
+    color:#fff !important;
+    font-size:20px !important;
+    font-weight:900 !important;
+    letter-spacing:2px !important;
+    padding:0 !important;
+    border-radius:0 !important;
+    clip-path:none !important;
+    filter:none !important;
+    box-shadow:none !important;
+    text-shadow:0 2px 3px rgba(0,0,0,.3) !important;
+}
+/* LOVE 終點：風花金徽章（青底＋金字，對照設計圖中央徽章） */
+.space.goal{
+    background:radial-gradient(circle at 50% 38%, #3db5a5 0%, #1d8a7d 40%, #14655c 70%, #0d4a44 100%) !important;
+    border:4px solid #c9a227 !important;
+    box-shadow:
+        inset 0 0 0 3px #f6e27a,
+        inset 0 0 0 6px rgba(201,162,39,.5),
+        inset 0 8px 14px rgba(255,255,255,.35),
+        inset 0 -10px 16px rgba(0,0,0,.35),
+        0 10px 0 rgba(140,110,30,.55),
+        0 18px 26px rgba(0,0,0,.3) !important;
+}
+.space.goal .space-inner{justify-content:center !important;padding:0 !important;}
+.space.goal .space-name{
+    background:transparent !important;
+    padding:0 !important;
+    max-width:100% !important;
+    border-radius:0 !important;
+    clip-path:none !important;
+    filter:none !important;
+    box-shadow:none !important;
+    text-shadow:none !important;
+}
+.space.goal .love-en{
+    display:block;
+    font-family:Georgia,'Times New Roman',serif;
+    font-size:52px;
+    font-weight:700;
+    letter-spacing:4px;
+    line-height:1;
+    background:linear-gradient(180deg,#f9e08a,#d4af37 60%,#a67c1a);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    -webkit-text-fill-color:transparent;
+}
+.space.goal .love-zh{
+    display:block;
+    font-size:20px;
+    font-weight:800;
+    letter-spacing:10px;
+    color:#fdf6dd;
+    text-shadow:0 2px 3px rgba(0,0,0,.4);
+    margin-top:8px;
+}
+/* 當前隊伍格：金光保留，幣邊改金 */
+.space.active{
+    border-color:#ffd700 !important;
+    box-shadow:
+        0 0 32px rgba(255,200,60,.9),
+        0 0 12px rgba(255,255,255,.85),
+        0 8px 0 rgba(160,130,60,.5),
+        0 14px 18px rgba(0,0,0,.22) !important;
+}

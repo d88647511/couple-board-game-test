@@ -257,11 +257,10 @@ function tileTangent(i){
     return sPoints[i]._rot||0;
 }
 function tileShape(i){
-    // 圖先行版：圖上的鵝卵石比原本的格子扁小（約 172×126），格子盒要縮到石頭內，
-    // 否則數字/圖示/名稱會溢出石頭上下緣
-    if(i===0) return {cls:"shape-start", len:180, wid:130};
-    if(i===30) return {cls:"shape-love", len:240, wid:240};
-    return {cls:"shape-oval", len:180, wid:130};
+    // Genshin 金幣格（設計圖）：圓形徽章；座標已等弧長重排（間距 ≥190px），160 直徑留白 30px
+    if(i===0) return {cls:"shape-round", len:180, wid:180};
+    if(i===30) return {cls:"shape-round", len:240, wid:240};
+    return {cls:"shape-round", len:160, wid:160};
 }
 
 // 格子資料：固定題目模式（index 0 = START, index 30 = GOAL）
@@ -815,7 +814,7 @@ div.innerHTML='<div class="space-inner"><span class="space-big">'+ICON_START+'</
 
 }else if(isGoal){
 
-div.innerHTML='<div class="space-inner"><span class="space-name">LOVE<br>終點</span></div>';
+div.innerHTML='<div class="space-inner"><span class="space-name"><span class="love-en">LOVE</span><span class="love-zh">終點</span></span></div>';
 
 }else{
 
