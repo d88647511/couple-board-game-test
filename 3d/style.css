@@ -3905,7 +3905,7 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
     touch-action:none;
 }
 body.mode-3d #board3d{ display:block; }
-body.mode-3d #boardContainer{ visibility:hidden; }
+body.mode-3d #boardContainer{ display:none; } /* 效能：2D 棋盤完全不排版（3D 只讀它的 style.left/top，不讀排版尺寸） */
 body.mode-3d #dice{ display:none; }
 body.mode-3d #petalLayer{ display:none; }
 body.mode-3d .drift-cloud{ display:none; }
