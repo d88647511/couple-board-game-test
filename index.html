@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>💕 夫妻人生旅程</title>
 
-    <link rel="stylesheet" href="style.css?v=56">
+    <link rel="stylesheet" href="style.css?v=57">
     <link rel="stylesheet" href="responsive.css?v=1">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -135,6 +135,17 @@
     </div>
 </div>
 
+<div class="piece orange" id="piece5">
+    <div class="piece-ring"></div>
+    <div class="piece-shadow"></div>
+    <div class="piece-figure">
+        <div class="piece-doll">
+            <img class="piece-img frame-a" alt="">
+            <img class="piece-img frame-b" alt="">
+        </div>
+    </div>
+</div>
+
 </div>
 
 </div>
@@ -225,6 +236,18 @@ id="team4"
 type="text"
 value="第五隊">
 <span class="teamScore" id="teamScore4">0</span>
+
+</div>
+
+<div class="teamInput" id="teamRow5">
+
+<span class="dot orange"></span>
+
+<input
+id="team5"
+type="text"
+value="第六隊">
+<span class="teamScore" id="teamScore5">0</span>
 
 </div>
 <button type="button" id="musicBtn">🎵 播放音樂</button>
@@ -374,6 +397,22 @@ value="第五隊">
 </span>
 
 <span id="score4">
+
+0
+
+</span>
+
+</div>
+
+<div class="scoreRow" id="scoreRow5">
+
+<span id="scoreName5">
+
+第六隊
+
+</span>
+
+<span id="score5">
 
 0
 
@@ -622,7 +661,7 @@ value="第五隊">
 </div>
 
 <script src="board-img-data.js?v=9"></script>
-<script src="pawn-data.js?v=4"></script>
+<script src="pawn-data.js?v=5"></script>
 <script src="start-screen-data.js?v=3"></script>
 <script>
 // D1 保底看門狗：主程式模組（含本地 vendor Firebase SDK）若 6 秒內未設定 window.__cbgtReady，
@@ -637,6 +676,6 @@ value="第五隊">
     setTimeout(function () { if (!window.__cbgtReady) show(); }, 6000);
 })();
 </script>
-<script type="module" src="script.js?v=60"></script>
+<script type="module" src="script.js?v=61"></script>
 </body>
 </html>

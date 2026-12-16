@@ -503,6 +503,15 @@ score:0,
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
+},
+
+{
+name:"第六隊",
+position:0,
+score:0,
+entered:false,
+skipNext:false,
+journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
 }
 
 ];
@@ -514,7 +523,7 @@ let activeTeamCount = 2;
 // D6：每隊啟用狀態（布林陣列，取代「前 N 隊連續啟用」的計數語意）。
 // QR 加入只啟用該隊，不連帶啟用中間沒人的隊；手動 ＋／－ 仍用計數語意（設前 N 隊啟用）。
 // activeTeamCount 保留為「已啟用隊數」（teamActive 為 true 的個數），供舊存檔相容與隊數顯示。
-let teamActive = [true, true, false, false, false];
+let teamActive = [true, true, false, false, false, false];
 
 let gameOver=false;
 
@@ -948,12 +957,12 @@ roadLayer.appendChild(surface);
 
 function setActiveTeamCount(n) {
 
-    const newCount = Math.max(2, Math.min(5, n));
+    const newCount = Math.max(2, Math.min(6, n));
 
     if (newCount === activeTeamCount) return;
 
     // D6：手動 ＋／－ 用計數語意——設前 newCount 隊啟用、其餘關閉，與布林陣列同步
-    teamActive = [false, false, false, false, false];
+    teamActive = [false, false, false, false, false, false];
     for (let i = 0; i < newCount; i++) teamActive[i] = true;
     activeTeamCount = newCount;
 
@@ -978,7 +987,7 @@ function setActiveTeamCount(n) {
 // 隊伍一旦啟用就保留，斷線也不會消失，可重新登入
 function activateTeamFromQR(teamIdx){
     // D6：QR 加入只啟用該隊（不連帶啟用中間沒人的隊，例如只加第 5 隊時第 3、4 隊保持未啟用）
-    if(teamIdx<0||teamIdx>4) return;
+    if(teamIdx<0||teamIdx>5) return;
     if(teamActive[teamIdx]) return;
     teamActive[teamIdx]=true;
     activeTeamCount=teamActive.filter(Boolean).length;
@@ -990,7 +999,7 @@ function activateTeamFromQR(teamIdx){
 function updateTeamVisibility() {
 
     // 右側隊伍設定列
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
 
         const row = document.getElementById("teamRow" + i);
 
@@ -999,7 +1008,7 @@ function updateTeamVisibility() {
     }
 
     // 計分板列
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
 
         const row = document.getElementById("scoreRow" + i);
 
@@ -1008,7 +1017,7 @@ function updateTeamVisibility() {
     }
 
     // 棋子顯示
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
 
         const piece = document.getElementById("piece" + i);
 
@@ -1019,7 +1028,7 @@ function updateTeamVisibility() {
     // 按鈕 disabled 狀態
     document.getElementById("teamCountMinus").disabled = activeTeamCount <= 2;
 
-    document.getElementById("teamCountPlus").disabled = activeTeamCount >= 5;
+    document.getElementById("teamCountPlus").disabled = activeTeamCount >= 6;
 
     document.getElementById("teamCountNum").textContent = activeTeamCount;
 
@@ -1123,7 +1132,7 @@ function getPieceOffset(count, i) {
 
 function updateNames(){
 
-for(let i=0;i<5;i++){
+for(let i=0;i<6;i++){
 
 const _v=document.getElementById("team"+i).value;
 if(_v.trim()!==""){ teams[i].name=_v; }
@@ -1523,7 +1532,7 @@ function _defaultJourney(){
 }
 function _sanitizeTeam(t, idx){
     // D4：單隊損壞只修該隊，不丟整份存檔
-    const dflt = { name: ["第一隊","第二隊","第三隊","第四隊","第五隊"][idx],
+    const dflt = { name: ["第一隊","第二隊","第三隊","第四隊","第五隊","第六隊"][idx],
         position: 0, score: 0, entered: false, skipNext: false, journey: _defaultJourney() };
     if(!t || typeof t !== "object") return dflt;
     const j = (t.journey && typeof t.journey === "object") ? t.journey : {};
@@ -1542,36 +1551,43 @@ function _sanitizeTeam(t, idx){
     };
 }
 function _sanitizeHistoryEntry(e){
-    // D4：history 每筆須結構完整（currentTeam、dice、5 隊 position／score 皆為數值），否則整筆丟棄
+    // D4：history 每筆須結構完整（currentTeam、dice、各隊 position／score 皆為數值），否則整筆丟棄
+    // 六隊版：接受舊存檔的 5 隊 history，補第六隊預設值
     if(!e || typeof e !== "object") return null;
-    if(!Array.isArray(e.teams) || e.teams.length !== 5) return null;
+    if(!Array.isArray(e.teams) || (e.teams.length !== 5 && e.teams.length !== 6)) return null;
     for(const t of e.teams){
         if(!t || typeof t !== "object") return null;
         if(typeof t.position !== "number" || !Number.isFinite(t.position)) return null;
         if(typeof t.score !== "number" || !Number.isFinite(t.score)) return null;
     }
+    const histTeams = e.teams.map((t, i) => _sanitizeTeam(t, i));
+    while(histTeams.length < 6) histTeams.push(_sanitizeTeam(null, histTeams.length));
     return {
-        currentTeam: _clampInt(e.currentTeam, 0, 4, 0),
+        currentTeam: _clampInt(e.currentTeam, 0, 5, 0),
         dice: (typeof e.dice === "string" && /^[1-6]$/.test(e.dice)) ? e.dice : "1",
-        teams: e.teams.map((t, i) => _sanitizeTeam(t, i))
+        teams: histTeams
     };
 }
 function _sanitizeSave(data){
-    // 頂層嚴重損壞（非物件、版本不對、隊伍不是 5 隊陣列）→ 整份無效，回傳 null 由呼叫端改讀備份
+    // 頂層嚴重損壞（非物件、版本不對、隊伍不是陣列）→ 整份無效，回傳 null 由呼叫端改讀備份
+    // 六隊版：接受舊存檔的 5 隊，補第六隊預設值（未啟用）
     if(!data || typeof data !== "object" || data.v !== 1) return null;
-    if(!Array.isArray(data.teams) || data.teams.length !== 5) return null;
+    if(!Array.isArray(data.teams) || (data.teams.length !== 5 && data.teams.length !== 6)) return null;
     const out = {};
     out.v = 1;
     out.teams = data.teams.map((t, i) => _sanitizeTeam(t, i));
-    out.currentTeam = _clampInt(data.currentTeam, 0, 4, 0);
-    const savedCount = _clampInt(data.activeTeamCount, 0, 5, 2);
+    while(out.teams.length < 6) out.teams.push(_sanitizeTeam(null, out.teams.length));
+    out.currentTeam = _clampInt(data.currentTeam, 0, 5, 0);
+    const savedCount = _clampInt(data.activeTeamCount, 0, 6, 2);
     // D6：teamActive 還原；舊存檔沒有該欄位時用 activeTeamCount 推導（前 N 隊為 true）
-    if(Array.isArray(data.teamActive) && data.teamActive.length === 5 && data.teamActive.every(v => typeof v === "boolean")){
+    if(Array.isArray(data.teamActive) && (data.teamActive.length === 5 || data.teamActive.length === 6) && data.teamActive.every(v => typeof v === "boolean")){
         out.teamActive = data.teamActive.slice();
+        while(out.teamActive.length < 6) out.teamActive.push(false);
     } else if(data.teams.every(t => t && typeof t.active === "boolean")){
         out.teamActive = data.teams.map(t => !!t.active);
+        while(out.teamActive.length < 6) out.teamActive.push(false);
     } else {
-        out.teamActive = [false, false, false, false, false];
+        out.teamActive = [false, false, false, false, false, false];
         for(let i = 0; i < savedCount; i++) out.teamActive[i] = true;
     }
     out.activeTeamCount = out.teamActive.filter(Boolean).length;
@@ -1677,13 +1693,13 @@ function restoreGame(){
     });
     currentTeam = data.currentTeam|0;
     if(currentTeam < 0) currentTeam = 0;
-    if(currentTeam > 4) currentTeam = 4;
+    if(currentTeam > 5) currentTeam = 5;
     // D6：還原 teamActive（loadSave 已驗證／由舊 activeTeamCount 推導）；計數與布林陣列同步
-    if(Array.isArray(data.teamActive) && data.teamActive.length === 5){
+    if(Array.isArray(data.teamActive) && data.teamActive.length === 6){
         teamActive = data.teamActive.map(Boolean);
     } else {
-        teamActive = [false, false, false, false, false];
-        for(let i = 0; i < Math.min(5, data.activeTeamCount|0); i++) teamActive[i] = true;
+        teamActive = [false, false, false, false, false, false];
+        for(let i = 0; i < Math.min(6, data.activeTeamCount|0); i++) teamActive[i] = true;
     }
     activeTeamCount = teamActive.filter(Boolean).length;
     // 目前隊伍未啟用時，移到第一隊已啟用的隊伍
@@ -1798,10 +1814,21 @@ function pickDiceValue(team){
     const pos=team.position;
     const maxStep=spaces.length-1-pos;
     if(maxStep<=0) return 1;
-    // 平常就是純隨機 1-6
-    let v=Math.floor(Math.random()*Math.min(6,maxStep))+1;
+    // 橡皮筋骰子（2026-12-16 Peng 規格）：依已啟用隊伍目前位置排名決定範圍——
+    // 領先隊（位置最前）只骰 1-3，落後隊（位置最後）必骰 5-6，中間隊正常 1-6。
+    // 全員同位置（開局）不分名次，一律正常 1-6；並列領先／落後者同等適用。
+    // 遠端骰子 remote.html 只送時間戳觸發 rollBtn，點數一律由這裡決定，自動同步。
+    const activePos=teams.filter((t,i)=>teamActive[i]).map(t=>t.position);
+    const leadPos=Math.max(...activePos), tailPos=Math.min(...activePos);
+    let lo=1, hi=Math.min(6,maxStep);
+    if(leadPos>tailPos && pos===leadPos) hi=Math.min(3,maxStep);
+    else if(leadPos>tailPos && pos===tailPos) lo=Math.min(5,maxStep);
+    let v=lo+Math.floor(Math.random()*(hi-lo+1));
     // 保底強制骰：只有在隨機點數會跳過某一種「剩下所有的」神格／試煉格時，
     // 才強制改成落在最近的那一格，保證每隊在終點前各經歷一次。
+    // 保底優先於橡皮筋範圍：落後隊若骰 5-6 會跳過最後一格神／試煉，
+    // 強制改小落在該格（蒙地卡羅：保底優先五隊全員雙觸發 39.9%，橡皮筋優先僅 29.9%）。
+    // 領先隊上限 3 不會被保底放大（保底值 ≤ 原骰值 ≤ 3）。
     // 兩種同時要保底時選最近的那一格，另一種仍在前方，不會漏掉。
     const targets=[];
     if(!team.journey.hasMetGod){
@@ -1870,8 +1897,8 @@ if(_coupleAvatar && typeof COUPLE_AVATAR_DATA_URI!=="undefined") _coupleAvatar.s
 // 圖先行版：天空由棋盤圖本身提供，body 只留淡藍底色（補棋盤圖上下 165px 的空隙）
 document.body.style.background='linear-gradient(180deg,#bcd8f0,#dcebf8 60%,#cfe0f2)';
 
-// 隊伍娃娃：全身動漫風格圖片，兩格走路姿勢（pawn-data.js，五隊紅藍綠黃紫）
-const PAWN_COLORS=["red","blue","green","yellow","purple"];
+// 隊伍娃娃：全身動漫風格圖片，兩格走路姿勢（pawn-data.js，六隊紅藍綠黃紫橘）
+const PAWN_COLORS=["red","blue","green","yellow","purple","orange"];
 if(typeof PAWN_FRAMES!=="undefined"){
 PAWN_COLORS.forEach((c,i)=>{
 const fa=document.querySelector("#piece"+i+" .piece-img.frame-a");
@@ -2133,7 +2160,10 @@ function executeEventEffect(ev){
 // 測試鉤子（不影響遊戲流程）：把事件／換隊函式掛到 window，方便自動化驗證
 window.__cbgtTest = {
     drawRandomEvent, showRandomEvent, executeEventEffect, advanceToNextTeam,
+    pickDiceValue,
     getTeams: ()=>teams,
+    getTeamActive: ()=>teamActive,
+    setTeamActive: (arr)=>{ teamActive=arr.slice(); activeTeamCount=teamActive.filter(Boolean).length; },
     getCurrentTeam: ()=>currentTeam,
     setCurrentTeam: (i)=>{ currentTeam=i; updateTurn(); }
 };
@@ -2205,8 +2235,8 @@ function advanceToNextTeam(){
     if(gameOver) return;
     if(activeTeamCount===0) return;
     let _guard = 0;
-    while(_guard < 10){
-        currentTeam = (currentTeam + 1) % 5;
+    while(_guard < 12){
+        currentTeam = (currentTeam + 1) % 6;
         _guard++;
         if(!teamActive[currentTeam]) continue;
         if(teams[currentTeam].skipNext){
@@ -2527,7 +2557,7 @@ if(!team.entered){
 // Enter 更新隊名
 // -------------------------------
 
-for(let i=0;i<5;i++){
+for(let i=0;i<6;i++){
 
 document
 .getElementById("team"+i)
@@ -3197,7 +3227,7 @@ function markActiveTile(){
     const t=teams[currentTeam];
     const idx=(t && t.entered) ? t.position : 0;
     highlightCell(idx);
-    for(let i=0;i<5;i++){
+    for(let i=0;i<6;i++){
         document.getElementById("piece"+i)?.classList.toggle("active", i===currentTeam);
     }
 }
@@ -3398,7 +3428,7 @@ closeWinner.onclick=()=>{
 
     // 掃碼加入：監聽哪幾隊有人加入，自動啟用該隊（玩偶出現在 START 等待區）
     // teams/{i}/active 由 answer.html 在玩家加入時寫入 true，斷線也不清除
-    for (let ti = 0; ti < 5; ti++) {
+    for (let ti = 0; ti < 6; ti++) {
         onValue(ref(db, "rooms/" + ROOM_CODE + "/teams/" + ti + "/active"), (snap) => {
             if (snap.val() === true) activateTeamFromQR(ti);
         });

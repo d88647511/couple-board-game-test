@@ -120,8 +120,8 @@ const db = getDatabase(app);
 console.log("✅ Host Ready");
 
 async function sendCommand(command) {
-    await set(ref(db, "host/" + command), true);
-    await set(ref(db, "host/" + command), false);
+    // D3：主程式 onHostCommand 只認數字時間戳（防重放），寫 true/false 會被忽略
+    await set(ref(db, "host/" + command), Date.now());
 }
 
 // Row 1: 答題控制

@@ -130,6 +130,7 @@
       <option value="3">第三隊</option>
       <option value="4">第四隊</option>
       <option value="5">第五隊</option>
+      <option value="6">第六隊</option>
     </select>
     <div class="role-row">
       <button class="role-btn husband" id="roleHusband" type="button">老公</button>
@@ -212,7 +213,7 @@ var sentMsg = document.getElementById('sentMsg');
 var backBtn = document.getElementById('backBtn');
 
 var role = null;             // 'husband' | 'wife'
-var teamIdx = 0;             // 0-4
+var teamIdx = 0;             // 0-5
 var joined = false;
 var currentQid = 0;
 var timerId = null;
@@ -228,7 +229,7 @@ function show(name) {
   Object.keys(screens).forEach(function (k) { screens[k].classList.toggle('active', k === name); });
   window.scrollTo(0, 0);
 }
-function teamName() { return ['第一隊','第二隊','第三隊','第四隊','第五隊'][teamIdx]; }
+function teamName() { return ['第一隊','第二隊','第三隊','第四隊','第五隊','第六隊'][teamIdx]; }
 function roleName() { return role === 'husband' ? '老公' : '老婆'; }
 function whoText() { return teamName() + ' · ' + roleName(); }
 

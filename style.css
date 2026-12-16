@@ -2015,6 +2015,7 @@ flex-shrink:0;
 .dot.green{background:#2ecc71;}
 .dot.yellow{background:#ffd43b;}
 .dot.purple{background:#9b59b6;}
+.dot.orange{background:#f08c00;}
 
 /* =========================
    骰子
@@ -3578,7 +3579,7 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
     filter:drop-shadow(0 2px 3px rgba(150,80,110,.3));
 }
 /* =========================
-   慢慢飄的雲（transform 動畫，不觸發重繪，效能安全）
+   靜態雲（2026-12-16 Peng 決定：電視/低效能裝置考量，停止漂移動畫，保留視覺）
 ========================= */
 .drift-cloud{
     position:fixed;
@@ -3586,15 +3587,10 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
     background:radial-gradient(ellipse at center, rgba(255,255,255,.85) 0%, rgba(255,255,255,0) 70%);
     pointer-events:none;
     z-index:0;
-    animation:cloudDrift linear infinite;
 }
-.drift-cloud.c1{width:260px;height:100px;top:12%;animation-duration:150s;}
-.drift-cloud.c2{width:200px;height:80px;top:58%;animation-duration:110s;animation-delay:-40s;}
-.drift-cloud.c3{width:320px;height:120px;top:78%;animation-duration:190s;animation-delay:-90s;}
-@keyframes cloudDrift{
-    from{transform:translateX(-25vw);}
-    to{transform:translateX(125vw);}
-}
+.drift-cloud.c1{width:260px;height:100px;top:12%;left:8%;}
+.drift-cloud.c2{width:200px;height:80px;top:58%;left:68%;}
+.drift-cloud.c3{width:320px;height:120px;top:78%;left:28%;}
 
 /* =========================
    分層棋盤圖（2026-11-28）：棋盤圖在下、真格子透明在上
