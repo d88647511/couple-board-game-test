@@ -1216,7 +1216,7 @@ function setDiceFace(value, tumble){
 // 2026-12-17 電視實機：電視瀏覽器不支援 3D transform，側欄立方體六面全被
 // backface-visibility 隱藏。擲骰時在主畫面中央顯示 2D 大骰子（點數+數字），不靠 3D。
 const PIP_POS={1:["c"],2:["tl","br"],3:["tl","c","br"],4:["tl","tr","bl","br"],5:["tl","tr","c","bl","br"],6:["tl","ml","bl","tr","mr","br"]};
-let _diceOverlayTimer=null,_diceCycleTimer=null;
+let _diceOverlayTimer=null,_diceCycleTimer=null,_diceSettleTimer=null;
 function _drawBigDice(v){
     const face=document.getElementById("diceBigFace"); if(!face) return;
     face.innerHTML=PIP_POS[v].map(p=>'<span class="pip '+p+(v===1?' pip-one':'')+'"></span>').join("");
@@ -1224,11 +1224,15 @@ function _drawBigDice(v){
 }
 function showBigDice(finalValue){
     const ov=document.getElementById("diceOverlay"); if(!ov) return;
+    clearInterval(_diceCycleTimer); clearTimeout(_diceOverlayTimer); clearTimeout(_diceSettleTimer);
+    ov.classList.remove("rolling");
     ov.classList.add("show");
-    clearInterval(_diceCycleTimer); clearTimeout(_diceOverlayTimer);
-    _diceCycleTimer=setInterval(()=>_drawBigDice(1+Math.floor(Math.random()*6)),80);
-    setTimeout(()=>{ clearInterval(_diceCycleTimer); _drawBigDice(finalValue); },650);
-    _diceOverlayTimer=setTimeout(()=>ov.classList.remove("show"),1900);
+    void ov.offsetWidth; // 重啟滾動動畫（連續擲骰也要從頭滾）
+    ov.classList.add("rolling");
+    _drawBigDice(1+Math.floor(Math.random()*6));
+    _diceCycleTimer=setInterval(()=>_drawBigDice(1+Math.floor(Math.random()*6)),70);
+    _diceSettleTimer=setTimeout(()=>{ clearInterval(_diceCycleTimer); _drawBigDice(finalValue); },880);
+    _diceOverlayTimer=setTimeout(()=>ov.classList.remove("show","rolling"),1800);
 }
 const rollBtn=document.getElementById("rollBtn");
 const bgm=document.getElementById("bgm");
@@ -1516,12 +1520,19 @@ function showReveal(){
     title.textContent=(overlayQuestion.textContent||"").trim();
     const {hus,wife}=_answersForCurrent();
     // 電視瀏覽器可能吃掉部分 CSS，答案文字樣式直接寫 inline 保證看得見
-    [husEl,wifeEl].forEach(el=>{ el.style.color="#5b3a44"; el.style.fontSize="38px"; el.style.fontWeight="700"; el.style.minHeight="120px"; el.style.display="block"; });
+    [husEl,wifeEl].forEach(el=>{ el.style.color="#5b3a44"; el.style.fontSize="clamp(18px,1.25vw,24px)"; el.style.lineHeight="1.55"; el.style.fontWeight="700"; el.style.minHeight="0"; el.style.display="block"; el.style.overflow="hidden"; });
     if(hus){ husEl.textContent=hus; husEl.classList.remove("empty"); }
     else { husEl.textContent="（未作答）"; husEl.classList.add("empty"); }
     if(wife){ wifeEl.textContent=wife; wifeEl.classList.remove("empty"); }
     else { wifeEl.textContent="（未作答）"; wifeEl.classList.add("empty"); }
     overlay.classList.add("show");
+    // 長答案自動縮字，確保完整顯示在框內、不裁切不出捲軸
+    [husEl,wifeEl].forEach(el=>{
+        let size=parseFloat(getComputedStyle(el).fontSize)||24;
+        while(el.scrollHeight>el.clientHeight+2 && size>13){
+            size-=1; el.style.fontSize=size+"px";
+        }
+    });
 }
 
 // 開獎畫面的計分鈕：回題目畫面，讓主持人點 +1 / +2

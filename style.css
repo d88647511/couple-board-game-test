@@ -2363,7 +2363,8 @@ animation:pulse .9s infinite;
 
 /* C6：開獎「跳過計分」按鈕（次要樣式，白底粉框、圓角長條） */
 #revealSkipBtn{
-    margin-top:16px;
+    margin-top:12px;
+    flex:none;
     width:auto;
     min-width:260px;
     height:auto;
@@ -2746,7 +2747,8 @@ transform:scale(.97);
     display:none;
     flex-direction:column;
     align-items:center;
-    padding:48px 40px 36px;
+    padding:clamp(20px,3.5vh,40px) clamp(20px,3vw,48px) clamp(16px,2.5vh,30px);
+    box-sizing:border-box;
     z-index:10003;
 }
 
@@ -2755,22 +2757,22 @@ transform:scale(.97);
 }
 
 #revealTitle{
-    font-size:44px;
+    font-size:clamp(26px,2.4vw,38px);
     font-weight:900;
     color:#5b3a44;
     text-align:center;
     line-height:1.4;
-    max-width:1200px;
-    margin-bottom:32px;
+    max-width:1300px;
+    margin-bottom:clamp(14px,2.5vh,26px);
     white-space:pre-line;
 }
 
 .reveal-boards{
     flex:1;
     width:100%;
-    max-width:1400px;
+    max-width:1500px;
     display:flex;
-    gap:36px;
+    gap:clamp(16px,2vw,32px);
     min-height:0;
 }
 
@@ -2782,15 +2784,17 @@ transform:scale(.97);
     box-shadow:0 12px 36px rgba(244,114,182,.25);
     display:flex;
     flex-direction:column;
-    padding:28px 32px;
+    padding:clamp(16px,2.2vh,26px) clamp(18px,2vw,32px);
     min-height:0;
+    min-width:0;
+    overflow:hidden;
 }
 
 .reveal-who{
-    font-size:32px;
+    font-size:clamp(22px,1.7vw,30px);
     font-weight:900;
     text-align:center;
-    margin-bottom:18px;
+    margin-bottom:clamp(8px,1.5vh,16px);
 }
 
 .reveal-who.husband{ color:#5b8bc4; }
@@ -2798,11 +2802,12 @@ transform:scale(.97);
 
 .reveal-answer{
     flex:1;
-    font-size:38px;
-    line-height:1.6;
+    font-size:clamp(18px,1.25vw,24px);
+    line-height:1.55;
     color:#5b3a44;
     font-weight:700;
-    overflow:auto;
+    overflow:hidden;
+    min-height:0;
     white-space:pre-wrap;
     word-break:break-word;
 }
@@ -2813,16 +2818,18 @@ transform:scale(.97);
 }
 
 #revealScoreBtn{
-    margin-top:28px;
-    width:170px;
-    height:170px;
+    margin-top:clamp(12px,2vh,20px);
+    width:clamp(96px,8.5vw,124px);
+    height:clamp(96px,8.5vw,124px);
+    flex:none;
     border-radius:50%;
     border:none;
     background:linear-gradient(160deg,#f9a8d4,#ec4899);
     color:#fff;
-    font-size:34px;
+    font-size:clamp(22px,1.6vw,28px);
     font-weight:900;
     letter-spacing:2px;
+    white-space:nowrap;
     box-shadow:0 10px 28px rgba(236,72,153,.4);
     cursor:pointer;
 }
@@ -3924,10 +3931,25 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
 /* 2026-12-17 電視實機修復：中央 2D 大骰子 + 遊戲內確認視窗 + 開獎答案保底 */
 #diceOverlay{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:10004;pointer-events:none;background:rgba(91,58,68,.18);}
 #diceOverlay.show{display:flex;}
-#diceBigFace{width:220px;height:220px;background:#fff;border:8px solid #f9a8d4;border-radius:36px;box-shadow:0 18px 50px rgba(0,0,0,.3);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:28px;box-sizing:border-box;}
-#diceBigFace .pip{width:34px;height:34px;}
-#diceBigFace .pip-one{background:#ff4d88;width:52px;height:52px;}
-#diceBigNum{margin-top:22px;font-size:52px;font-weight:900;color:#fff;text-shadow:0 3px 12px rgba(0,0,0,.45);}
+#diceBigFace{width:clamp(96px,7.5vw,118px);height:clamp(96px,7.5vw,118px);background:#fff;border:5px solid #f9a8d4;border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.3);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:15px;box-sizing:border-box;will-change:transform;}
+#diceBigFace .pip{width:18px;height:18px;}
+#diceBigFace .pip-one{background:#ff4d88;width:28px;height:28px;}
+#diceBigNum{margin-top:14px;font-size:clamp(24px,1.9vw,30px);font-weight:900;color:#fff;text-shadow:0 3px 12px rgba(0,0,0,.45);}
+/* 2026-12-17 Peng 要求：骰子滾進來（2D 位移＋旋轉＋彈跳，電視不支援 3D） */
+#diceOverlay.rolling #diceBigFace{animation:diceRollIn .9s cubic-bezier(.22,.75,.32,1) both;}
+#diceOverlay.rolling #diceBigNum{animation:diceNumIn .35s ease-out .82s both;}
+@keyframes diceRollIn{
+    0%{transform:translate(-44vw,-16vh) rotate(-720deg) scale(.55);}
+    35%{transform:translate(-17vw,5vh) rotate(-360deg) scale(.92);}
+    55%{transform:translate(-6vw,-3.5vh) rotate(-155deg) scale(1.06);}
+    72%{transform:translate(1.8vw,1.8vh) rotate(22deg) scale(.96);}
+    86%{transform:translate(-.6vw,-.8vh) rotate(-7deg) scale(1.02);}
+    100%{transform:translate(0,0) rotate(0deg) scale(1);}
+}
+@keyframes diceNumIn{
+    from{opacity:0;transform:translateY(8px) scale(.8);}
+    to{opacity:1;transform:translateY(0) scale(1);}
+}
 #confirmModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:10005;background:rgba(91,58,68,.45);}
 #confirmModal.show{display:flex;}
 .confirm-box{background:#fff;border-radius:28px;padding:44px 48px;max-width:640px;width:86%;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.3);}
@@ -3936,5 +3958,5 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
 .confirm-btns button{width:auto;padding:16px 44px;font-size:26px;border-radius:999px;margin:0;}
 #confirmCancelBtn{background:#f3e2e8;color:#5b3a44;}
 #confirmOkBtn{background:linear-gradient(160deg,#f9a8d4,#ec4899);color:#fff;}
-.reveal-board{min-height:220px;}
-.reveal-answer{min-height:120px;color:#5b3a44;}
+.reveal-board{min-height:0;}
+.reveal-answer{min-height:0;color:#5b3a44;}
