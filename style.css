@@ -3920,3 +3920,21 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
         min-width:0;
     }
 }
+
+/* 2026-12-17 電視實機修復：中央 2D 大骰子 + 遊戲內確認視窗 + 開獎答案保底 */
+#diceOverlay{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:10004;pointer-events:none;background:rgba(91,58,68,.18);}
+#diceOverlay.show{display:flex;}
+#diceBigFace{width:220px;height:220px;background:#fff;border:8px solid #f9a8d4;border-radius:36px;box-shadow:0 18px 50px rgba(0,0,0,.3);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:28px;box-sizing:border-box;}
+#diceBigFace .pip{width:34px;height:34px;}
+#diceBigFace .pip-one{background:#ff4d88;width:52px;height:52px;}
+#diceBigNum{margin-top:22px;font-size:52px;font-weight:900;color:#fff;text-shadow:0 3px 12px rgba(0,0,0,.45);}
+#confirmModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:10005;background:rgba(91,58,68,.45);}
+#confirmModal.show{display:flex;}
+.confirm-box{background:#fff;border-radius:28px;padding:44px 48px;max-width:640px;width:86%;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.3);}
+#confirmMsg{font-size:32px;font-weight:800;color:#5b3a44;line-height:1.5;margin-bottom:32px;}
+.confirm-btns{display:flex;gap:20px;justify-content:center;}
+.confirm-btns button{width:auto;padding:16px 44px;font-size:26px;border-radius:999px;margin:0;}
+#confirmCancelBtn{background:#f3e2e8;color:#5b3a44;}
+#confirmOkBtn{background:linear-gradient(160deg,#f9a8d4,#ec4899);color:#fff;}
+.reveal-board{min-height:220px;}
+.reveal-answer{min-height:120px;color:#5b3a44;}

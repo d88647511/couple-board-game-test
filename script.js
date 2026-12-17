@@ -1213,6 +1213,23 @@ function setDiceFace(value, tumble){
     if(dice) dice.dataset.face = String(f);
 }
 
+// 2026-12-17 電視實機：電視瀏覽器不支援 3D transform，側欄立方體六面全被
+// backface-visibility 隱藏。擲骰時在主畫面中央顯示 2D 大骰子（點數+數字），不靠 3D。
+const PIP_POS={1:["c"],2:["tl","br"],3:["tl","c","br"],4:["tl","tr","bl","br"],5:["tl","tr","c","bl","br"],6:["tl","ml","bl","tr","mr","br"]};
+let _diceOverlayTimer=null,_diceCycleTimer=null;
+function _drawBigDice(v){
+    const face=document.getElementById("diceBigFace"); if(!face) return;
+    face.innerHTML=PIP_POS[v].map(p=>'<span class="pip '+p+(v===1?' pip-one':'')+'"></span>').join("");
+    const num=document.getElementById("diceBigNum"); if(num) num.textContent=v+" 點";
+}
+function showBigDice(finalValue){
+    const ov=document.getElementById("diceOverlay"); if(!ov) return;
+    ov.classList.add("show");
+    clearInterval(_diceCycleTimer); clearTimeout(_diceOverlayTimer);
+    _diceCycleTimer=setInterval(()=>_drawBigDice(1+Math.floor(Math.random()*6)),80);
+    setTimeout(()=>{ clearInterval(_diceCycleTimer); _drawBigDice(finalValue); },650);
+    _diceOverlayTimer=setTimeout(()=>ov.classList.remove("show"),1900);
+}
 const rollBtn=document.getElementById("rollBtn");
 const bgm=document.getElementById("bgm");
 let resumeBgm = false;
@@ -1473,6 +1490,20 @@ function _pickAnswer(entry){
     if(questionPushedAt&&entry.at&&entry.at>=questionPushedAt-15000) return text;
     return "";
 }
+// 2026-12-17 電視實機：答案有進 Firebase 但開獎空白。作答身分切換/隊伍索引
+// 對不上時，本隊欄位是空的；改以 qid 為準跨隊找回本題答案（qid 全域唯一，不會串題）。
+function _answersForCurrent(){
+    const teamAns=(answersCache&&answersCache[currentTeam])||{};
+    let hus=_pickAnswer(teamAns.husband), wife=_pickAnswer(teamAns.wife);
+    if((!hus||!wife)&&answersCache){
+        for(const k of Object.keys(answersCache)){
+            const a=answersCache[k]||{};
+            if(!hus&&a.husband&&a.husband.qid===currentQid) hus=_pickAnswer(a.husband);
+            if(!wife&&a.wife&&a.wife.qid===currentQid) wife=_pickAnswer(a.wife);
+        }
+    }
+    return {hus,wife};
+}
 
 // 開獎：把雙方答案顯示在開獎畫面（未作答顯示空白）
 function showReveal(){
@@ -1483,9 +1514,9 @@ function showReveal(){
     const overlay=document.getElementById("revealOverlay");
     if(!title||!husEl||!wifeEl||!overlay) return;
     title.textContent=(overlayQuestion.textContent||"").trim();
-    const teamAns=(answersCache&&answersCache[currentTeam])||{};
-    const hus=_pickAnswer(teamAns.husband);
-    const wife=_pickAnswer(teamAns.wife);
+    const {hus,wife}=_answersForCurrent();
+    // 電視瀏覽器可能吃掉部分 CSS，答案文字樣式直接寫 inline 保證看得見
+    [husEl,wifeEl].forEach(el=>{ el.style.color="#5b3a44"; el.style.fontSize="38px"; el.style.fontWeight="700"; el.style.minHeight="120px"; el.style.display="block"; });
     if(hus){ husEl.textContent=hus; husEl.classList.remove("empty"); }
     else { husEl.textContent="（未作答）"; husEl.classList.add("empty"); }
     if(wife){ wifeEl.textContent=wife; wifeEl.classList.remove("empty"); }
@@ -1877,6 +1908,7 @@ const finalValue=pickDiceValue(teams[currentTeam]);
 
 // 3D 翻滾：立方體多轉 2–3 圈落到該面（transition 0.7s），不用再每 70ms 換面
 setDiceFace(finalValue, true);
+showBigDice(finalValue);
 
 setTimeout(()=>{
 
@@ -2165,7 +2197,9 @@ window.__cbgtTest = {
     getTeamActive: ()=>teamActive,
     setTeamActive: (arr)=>{ teamActive=arr.slice(); activeTeamCount=teamActive.filter(Boolean).length; },
     getCurrentTeam: ()=>currentTeam,
-    setCurrentTeam: (i)=>{ currentTeam=i; updateTurn(); }
+    setCurrentTeam: (i)=>{ currentTeam=i; updateTurn(); },
+    showReveal, showBigDice, showConfirm,
+    setAnswersCache:(v)=>{answersCache=v;}, setQid:(q,at)=>{currentQid=q;questionPushedAt=at||Date.now();}
 };
 
 async function showQuestion(){
@@ -2330,8 +2364,8 @@ let countdownTimer=null;
 function updateCountdownRecv(){
     const el=document.getElementById("countdownRecv");
     if(!el) return;
-    const teamAns=(answersCache&&answersCache[currentTeam])||{};
-    el.textContent="已收到：老公 "+(_pickAnswer(teamAns.husband)?"✓":"✗")+"　老婆 "+(_pickAnswer(teamAns.wife)?"✓":"✗");
+    const _a=_answersForCurrent();
+    el.textContent="已收到：老公 "+(_a.hus?"✓":"✗")+"　老婆 "+(_a.wife?"✓":"✗");
 }
 
 function startCountdown(resumeSeconds){
@@ -2398,9 +2432,7 @@ showReveal();
 // 目前這隊的夫妻是否都已送出本題答案（D16：用 _pickAnswer，與開獎同一標準）
 function bothAnswered(){
     if(!currentQid) return false;
-    const teamAns=(answersCache&&answersCache[currentTeam])||{};
-    const hus=_pickAnswer(teamAns.husband);
-    const wife=_pickAnswer(teamAns.wife);
+    const {hus,wife}=_answersForCurrent();
     return !!(hus&&wife);
 }
 
@@ -3139,11 +3171,30 @@ function clearRoomAndReload(){
     }catch(e){ go(); }
 }
 
+// 2026-12-17 電視實機：confirm()/alert() 被電視瀏覽器擋掉，按鈕看似無反應。
+// 改遊戲內自製確認視窗。
+let _confirmCb=null;
+function showConfirm(msg,onOk,okText){
+    const m=document.getElementById("confirmModal"); if(!m){ if(onOk)onOk(); return; }
+    document.getElementById("confirmMsg").textContent=msg;
+    const ok=document.getElementById("confirmOkBtn"), cancel=document.getElementById("confirmCancelBtn");
+    ok.textContent=okText||"確定";
+    cancel.style.display=onOk?"":"none";
+    _confirmCb=onOk||null;
+    m.classList.add("show");
+}
+document.getElementById("confirmOkBtn").addEventListener("click",()=>{
+    document.getElementById("confirmModal").classList.remove("show");
+    const cb=_confirmCb; _confirmCb=null; if(cb)cb();
+});
+document.getElementById("confirmCancelBtn").addEventListener("click",()=>{
+    document.getElementById("confirmModal").classList.remove("show"); _confirmCb=null;
+});
 document.getElementById("homeBtn").addEventListener("click",()=>{
-    if(confirm("確定要返回大廳重新開始？目前的進度會消失。")){
+    showConfirm("確定要返回大廳重新開始？目前的進度會消失。",()=>{
         clearSave();
         clearRoomAndReload(); // D14：先清 Firebase 舊房間再 reload
-    }
+    },"返回大廳");
 });
 
 // -------------------------------
@@ -3325,7 +3376,7 @@ overlay.classList.remove("show");
 
 if (history.length === 0) {
 
-    alert("已經沒有上一動了！");
+    showConfirm("已經沒有上一動了！",null,"知道了");
 
     return;
 
