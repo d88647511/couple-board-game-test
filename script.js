@@ -176,6 +176,7 @@ onHostCommand("host/showq", () => {
     // 原 qBtn 邏輯：把目前題目顯示在全螢幕題目層（qBtn 已隨底部列移除）
     // C6：同時設 pendingQuestion，否則之後按「開始作答」會被守衛擋下；
     // 並切回作答階段按鈕（開始作答＋關閉），避免停在上次的計分按鈕
+    if(pendingKind()==="trial"){ presentTrialQuestion(); return; }
     if(!questionOverlay.classList.contains("show")){
         overlayQuestion.textContent=questionBox.textContent;
         pendingQuestion=questionBox.textContent;
@@ -1592,12 +1593,35 @@ function pushQuestionToFirebase(){
 // A5：計分兩階段——題目層剛出現時只留「開始作答」＋關閉，開獎回來計分時才顯示 ＋1／＋2
 function beginAnswering(){
     if(!pendingQuestion) return;
-    // 2026-12-18 Peng：婚姻試煉不需開始作答按鈕，進試煉直接作答；
-    // 已在作答等待中再按開始作答（主控／側欄）不重推題目，避免 qid 換掉答案對不上
-    if(pendingKind()==="trial" && noTimerWaiting) return;
+    // 2026-12-18 Peng：婚姻試煉只需要呈現題目，不推手機作答、不進等待畫面；
+    // 主控／側欄再按開始作答也不動作，題目就留在全螢幕等主控判定
+    if(pendingKind()==="trial"){ presentTrialQuestion(); return; }
     questionOverlay.classList.remove("show");
     pushQuestionToFirebase();
     startCountdown();
+}
+// 2026-12-18 Peng：婚姻試煉簡化——只在主畫面全螢幕呈現題目，
+// 不讀秒、不推手機、不等答案；主控按試煉成功（日出）／修復關係判定，結束自動下一隊。
+// （v76 進試煉直接 beginAnswering 會關掉題目層只剩🌑等待畫面，看起來像壞掉）
+function presentTrialQuestion(tq){
+    if(typeof tq==="string" && tq) pendingQuestion="🌑 婚姻試煉\n"+tq;
+    if(pendingKind()!=="trial") return;
+    noTimerWaiting=false;
+    currentQid=0;
+    currentDeadline=0;
+    if(countdownTimer){ clearInterval(countdownTimer); countdownTimer=null; }
+    const co=document.getElementById("countdownOverlay"); if(co) co.classList.remove("show");
+    const ro=document.getElementById("revealOverlay"); if(ro) ro.classList.remove("show");
+    questionBox.textContent=pendingQuestion;
+    overlayQuestion.textContent=pendingQuestion;
+    setQuestionButtonsForAnswer(); // 試煉時開始作答鈕隱藏，只留關閉（防呆）
+    // 還原預設按鈕行為（forceTrial 之後會再覆寫成接回結算的版本）
+    closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); closeQuestionWithoutScore(); };
+    correctBtn.onclick=()=>{ scoreCurrentTeam(1); questionOverlay.classList.remove("show"); };
+    excellentBtn.onclick=()=>{ scoreCurrentTeam(2); questionOverlay.classList.remove("show"); };
+    questionOverlay.classList.add("show");
+    holdBgm(); // 試煉期間 BGM 停播，判定結束（日出／修復）才恢復
+    saveGame();
 }
 // 自動換隊計時器（計分後延遲換隊；Undo 時取消，避免還原後還自動跳隊）
 let autoAdvanceTimer=null;
@@ -1939,10 +1963,14 @@ function restoreGame(){
         if(s2) s2.textContent = team.score;
     });
     // D13：答題中途重整——若 deadline 未過期，從剩餘秒數恢復倒數；已過期則提示中斷
-    if(!gameOver && data.currentQid && data.pendingQuestion && (data.currentDeadline || data.pendingQuestion.startsWith("✝️") || data.pendingQuestion.startsWith("🌑"))){
+    if(!gameOver && data.pendingQuestion && (data.pendingQuestion.startsWith("🌑") || (data.currentQid && (data.currentDeadline || data.pendingQuestion.startsWith("✝️"))))){
         const remainMs = data.currentDeadline - serverNow();
-        if(!data.currentDeadline){
-            // 無讀秒題（遇見神／婚姻試煉）重整後恢復等待，不判中斷
+        if(data.pendingQuestion.startsWith("🌑")){
+            // 婚姻試煉重整後直接重新呈現題目，等主控判定
+            pendingQuestion = data.pendingQuestion;
+            presentTrialQuestion();
+        } else if(!data.currentDeadline){
+            // 無讀秒題（遇見神）重整後恢復等待，不判中斷
             currentQid = data.currentQid;
             currentDeadline = 0;
             pendingQuestion = data.pendingQuestion;
@@ -2024,10 +2052,7 @@ function forceTrial(team){
         const tq=pickRandomFrom(trialQuestions, allUsedTrialQuestions());
         team.journey.usedTrialQuestions.push(tq);
         team.journey.hasTrial=true;
-        questionBox.textContent="🌑 婚姻試煉\n"+tq;
-        overlayQuestion.textContent="🌑 婚姻試煉\n"+tq;
-        pendingQuestion="🌑 婚姻試煉\n"+tq;
-        beginAnswering(); // 2026-12-18 Peng：婚姻試煉不需開始作答按鈕，直接作答等主控判定
+        presentTrialQuestion(tq); // 2026-12-18 Peng：婚姻試煉只呈現題目，等主控判定
         const handler=()=>{ forcedResolve=null; resolve(); };
         forcedResolve=handler;
         closeQuestionBtn.onclick=()=>{ stopAnswerWait(); releaseBgm(); pendingQuestion=null; currentDeadline=0; questionOverlay.classList.remove("show"); handler(); };
@@ -2445,10 +2470,7 @@ if(currentSpace.trial){
             : trialQuestions[Math.floor(Math.random()*trialQuestions.length)];
         team.journey.usedTrialQuestions.push(tq);
         team.journey.hasTrial=true;
-        questionBox.textContent="🌑 婚姻試煉\n"+tq;
-        overlayQuestion.textContent="🌑 婚姻試煉\n"+tq;
-        pendingQuestion="🌑 婚姻試煉\n"+tq;
-        beginAnswering(); // 2026-12-18 Peng：婚姻試煉不需開始作答按鈕，直接作答等主控判定
+        presentTrialQuestion(tq); // 2026-12-18 Peng：婚姻試煉只呈現題目，等主控判定
         return;
     }
 }
@@ -2607,7 +2629,8 @@ function startNoTimerWait(){
 
 function startCountdown(resumeSeconds){
     if(!pendingQuestion) return;
-    if(pendingKind()==="god" || pendingKind()==="trial"){ startNoTimerWait(); return; }
+    if(pendingKind()==="trial"){ presentTrialQuestion(); return; } // 試煉只呈現題目，不進等待畫面
+    if(pendingKind()==="god"){ startNoTimerWait(); return; }
     if(countdownTimer){ clearInterval(countdownTimer); countdownTimer=null; }
     // D12a：倒數只在主持人有開音樂（musicPlaying===true）時才播 bgm；
     // 之前不管有沒有關音樂都自動播起來，且 musicPlaying 旗標沒跟著變，按鈕文字常與實際相反。
@@ -2676,6 +2699,7 @@ function bothAnswered(){
 
 // 夫妻都答完：提前結束倒數、直接開獎
 function finishCountdownEarly(){
+    if(pendingKind()==="trial") return; // 試煉只呈現題目，手機答案不觸發揭曉
     if(!countdownTimer && !noTimerWaiting) return;
     const _kind=pendingKind();
     noTimerWaiting=false;
@@ -3732,7 +3756,7 @@ closeWinner.onclick=()=>{
         answersCache = snap.val() || {};
         updateCountdownRecv();
         // 夫妻都答完就提前結束倒數、直接開獎
-        if((countdownTimer || noTimerWaiting) && bothAnswered()){
+        if(pendingKind()!=="trial" && (countdownTimer || noTimerWaiting) && bothAnswered()){
             finishCountdownEarly();
         }
         // D16（2026-12-05）：開獎畫面已顯示時，晚到的答案也要即時補上重畫
