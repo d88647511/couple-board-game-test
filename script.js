@@ -2383,7 +2383,8 @@ window.__cbgtTest = {
     setAnswersCache:(v)=>{answersCache=v;}, setQid:(q,at)=>{currentQid=q;questionPushedAt=at||Date.now();},
     showRepairVerse, hideRepairVerse, showTrialSuccess, startNoTimerWait,
     setPendingQuestion:(q)=>{pendingQuestion=q;}, getPendingQuestion:()=>pendingQuestion,
-    getBgmHold:()=>!!window.__bgmHold, holdBgm
+    getBgmHold:()=>!!window.__bgmHold, holdBgm, releaseBgm,
+    getMusicPlaying:()=>musicPlaying, setMusicPlaying:(v)=>{musicPlaying=!!v;}, isBgmPaused:()=>bgm.paused
 };
 
 async function showQuestion(){
@@ -2560,9 +2561,16 @@ function startNoTimerWait(){
     if(!pendingQuestion) return;
     if(countdownTimer){ clearInterval(countdownTimer); countdownTimer=null; }
     noTimerWaiting=true;
-    holdBgm();
-    heartSound.pause(); heartSound.currentTime=0;
     const kind=pendingKind();
+    // 2026-12-18 Peng：遇見神作答期間恢復 BGM（動畫階段仍停，作答才播）；
+    // 婚姻試煉維持 hold 停播，等主控判定。
+    if(kind==="god"){
+        window.__bgmHold=false;
+        if(musicPlaying && bgm.paused){ bgm.play().catch(()=>{}); }
+    } else {
+        holdBgm();
+    }
+    heartSound.pause(); heartSound.currentTime=0;
     countdownNumber.textContent = kind==="trial" ? "🌑" : "✝️";
     setCountdownProgress(20);
     updateCountdownRecv();
@@ -2644,12 +2652,13 @@ function bothAnswered(){
 // 夫妻都答完：提前結束倒數、直接開獎
 function finishCountdownEarly(){
     if(!countdownTimer && !noTimerWaiting) return;
+    const _kind=pendingKind();
     noTimerWaiting=false;
     clearInterval(countdownTimer);
     countdownTimer=null;
     heartSound.pause();
     heartSound.currentTime=0;
-    bgm.pause();
+    if(_kind!=="god") bgm.pause(); // 遇見神揭曉時 BGM 繼續播
     endSound.currentTime=0;
     setCountdownProgress(0); // 提前結束也視為時間用完，進度條歸零
     endSound.play().catch(()=>{});
