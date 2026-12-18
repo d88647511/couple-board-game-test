@@ -1587,6 +1587,9 @@ function pushQuestionToFirebase(){
 // A5：計分兩階段——題目層剛出現時只留「開始作答」＋關閉，開獎回來計分時才顯示 ＋1／＋2
 function beginAnswering(){
     if(!pendingQuestion) return;
+    // 2026-12-18 Peng：婚姻試煉不需開始作答按鈕，進試煉直接作答；
+    // 已在作答等待中再按開始作答（主控／側欄）不重推題目，避免 qid 換掉答案對不上
+    if(pendingKind()==="trial" && noTimerWaiting) return;
     questionOverlay.classList.remove("show");
     pushQuestionToFirebase();
     startCountdown();
@@ -1609,7 +1612,8 @@ function scoreCurrentTeam(point){
 function setQuestionButtonsForAnswer(){
     correctBtn.style.display="none";
     excellentBtn.style.display="none";
-    startAnswerBtn.style.display="";
+    // 2026-12-18 Peng：婚姻試煉不需要開始作答按鈕
+    startAnswerBtn.style.display = pendingKind()==="trial" ? "none" : "";
 }
 function setQuestionButtonsForScore(){
     correctBtn.style.display="";
@@ -2000,8 +2004,7 @@ function forceTrial(team){
         questionBox.textContent="🌑 婚姻試煉\n"+tq;
         overlayQuestion.textContent="🌑 婚姻試煉\n"+tq;
         pendingQuestion="🌑 婚姻試煉\n"+tq;
-        setQuestionButtonsForAnswer();
-        questionOverlay.classList.add("show");
+        beginAnswering(); // 2026-12-18 Peng：婚姻試煉不需開始作答按鈕，直接作答等主控判定
         const handler=()=>{ forcedResolve=null; resolve(); };
         forcedResolve=handler;
         closeQuestionBtn.onclick=()=>{ stopAnswerWait(); releaseBgm(); pendingQuestion=null; currentDeadline=0; questionOverlay.classList.remove("show"); handler(); };
@@ -2422,8 +2425,7 @@ if(currentSpace.trial){
         questionBox.textContent="🌑 婚姻試煉\n"+tq;
         overlayQuestion.textContent="🌑 婚姻試煉\n"+tq;
         pendingQuestion="🌑 婚姻試煉\n"+tq;
-        setQuestionButtonsForAnswer();
-        questionOverlay.classList.add("show");
+        beginAnswering(); // 2026-12-18 Peng：婚姻試煉不需開始作答按鈕，直接作答等主控判定
         return;
     }
 }
