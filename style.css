@@ -3247,7 +3247,7 @@ opacity:.85;
 #repairVerseOverlay{
     position:fixed;
     inset:0;
-    background:linear-gradient(180deg,#fff8f2,#ffeef4);
+    background:#0b1026;
     display:none;
     justify-content:center;
     align-items:center;
@@ -3960,3 +3960,11 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
 #confirmOkBtn{background:linear-gradient(160deg,#f9a8d4,#ec4899);color:#fff;}
 .reveal-board{min-height:0;}
 .reveal-answer{min-height:0;color:#5b3a44;}
+
+/* Q版耶穌修復畫面（2026-12-18） */
+#rvJesus{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:rvJesusIn 2.2s ease both}
+@keyframes rvJesusIn{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:scale(1)}}
+.rv-shade{position:absolute;inset:0;background:linear-gradient(transparent 52%,rgba(5,8,25,.9) 92%);pointer-events:none}
+#repairVerseOverlay .rv-card{position:absolute;left:0;right:0;bottom:4vh;max-width:none;padding:0 3vw}
+#repairVerseOverlay .rv-verse{white-space:nowrap;font-size:min(3.4vw,34px);line-height:1.4;color:#fff;font-weight:700;text-shadow:0 2px 14px #000}
+#repairVerseOverlay .rv-ref{margin-top:8px;font-size:min(2.2vw,20px);color:#ffd98a;text-shadow:0 2px 10px #000}

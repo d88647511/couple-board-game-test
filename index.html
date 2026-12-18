@@ -579,6 +579,8 @@ value="第六隊">
 </div>
 
 <div id="repairVerseOverlay">
+    <img id="rvJesus" alt="">
+    <div class="rv-shade"></div>
     <div class="rv-glow"></div>
     <div class="rv-particles">
         <span class="rv-p" style="left:12%;animation-delay:0s"></span>
@@ -665,6 +667,7 @@ value="第六隊">
 <script src="board-img-data.js?v=9"></script>
 <script src="pawn-data.js?v=5"></script>
 <script src="start-screen-data.js?v=3"></script>
+<script src="repair-jesus-data.js?v=1"></script>
 <script>
 // D1 保底看門狗：主程式模組（含本地 vendor Firebase SDK）若 6 秒內未設定 window.__cbgtReady，
 // 表示模組載入失敗，顯示紅色橫幅而非靜默停在開始畫面；script.js 載入後會自行清掉誤報。
@@ -678,6 +681,6 @@ value="第六隊">
     setTimeout(function () { if (!window.__cbgtReady) show(); }, 6000);
 })();
 </script>
-<script type="module" src="script.js?v=63"></script>
+<script type="module" src="script.js?v=64"></script>
 </body>
 </html>

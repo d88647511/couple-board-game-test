@@ -361,6 +361,7 @@ function drawRandomEvent(){
 // -------------------------------
 
 const repairVerses = [
+    {text:"「兩個人總比一個人好……三股合成的繩子，不容易折斷。」",ref:"傳道書 4:9、12"},
     {text:"「若是跌倒，這人可以扶起他的同伴。」",ref:"傳道書 4:10"},
     {text:"「你們各人的重擔要互相擔當，如此，就完全了基督的律法。」",ref:"加拉太書 6:2"},
     {text:"「總要彼此包容，彼此饒恕。」",ref:"歌羅西書 3:13"},
@@ -391,7 +392,7 @@ function showRepairVerse(){
     if(musicPlaying){ bgm.pause(); }
     playEventSound("trial");
 
-    // 8 秒後進入第二階段
+    // 4 秒後進入第二階段
     repairVerseTimer=setTimeout(()=>{
         repairVerseTimer=null;
         // 第一階段結束
@@ -400,13 +401,14 @@ function showRepairVerse(){
 
         // === 第二階段：黃光經文 ===
         const v=pickRepairVerse();
+        const ji=document.getElementById("rvJesus"); if(ji && window.REPAIR_JESUS_IMG) ji.src=window.REPAIR_JESUS_IMG;
         document.getElementById("rvVerse").textContent=v.text;
         document.getElementById("rvRef").textContent=v.ref;
         rvEl.classList.add("show");
 
         // 播放 god-event 音效
         playEventSound("god");
-    },8000);
+    },4000);
 }
 
 function hideRepairVerse(){
