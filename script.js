@@ -108,17 +108,31 @@ onHostCommand("host/start", () => {
     document.getElementById("startAnswerBtn").click();
 
 });
+onHostCommand("host/score", () => {
+    // 2026-12-18 Peng：主控「加分」＝揭曉頁粉紅「計分」鈕，關揭曉頁回題目頁選 +1/+2
+    const reveal = document.getElementById("revealOverlay");
+    if(reveal && reveal.classList.contains("show")){
+        document.getElementById("revealScoreBtn").click();
+    }
+});
 onHostCommand("host/score1", () => {
+    const reveal = document.getElementById("revealOverlay");
+    if(reveal) reveal.classList.remove("show");
     document.getElementById("correctBtn").click();
 
 });
 onHostCommand("host/score2", () => {
+    const reveal = document.getElementById("revealOverlay");
+    if(reveal) reveal.classList.remove("show");
     document.getElementById("excellentBtn").click();
 
 });
 onHostCommand("host/close", () => {
     // 隨機事件彈窗開著時，「關閉題目」先關事件並執行前進／後退
     if(window.__pendingEventClose){ window.__pendingEventClose(); return; }
+    // 2026-12-18 Peng 實測：揭曉頁按關閉題目不會消失——揭曉層也要一起關
+    const reveal = document.getElementById("revealOverlay");
+    if(reveal) reveal.classList.remove("show");
     document.getElementById("closeQuestionBtn").click();
 
 });

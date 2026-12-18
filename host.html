@@ -96,7 +96,7 @@ h1{
     <!-- Row 4: 特殊 / 預留 -->
     <button id="trialFailBtn" class="r4"><span class="btn-icon">🌧️</span><span class="btn-label">試煉失敗</span></button>
     <button id="repairBtn" class="r4"><span class="btn-icon">❤️</span><span class="btn-label">修復關係</span></button>
-    <button class="r4 placeholder"><span class="btn-icon">➕</span><span class="btn-label">未來擴充</span></button>
+    <button id="scoreBtn" class="r1"><span class="btn-icon">💖</span><span class="btn-label">加分</span></button>
     <button class="r4 placeholder"><span class="btn-icon">·</span><span class="btn-label">　</span></button>
 </div>
 
@@ -152,6 +152,7 @@ document.getElementById("rulesBtn").onclick = () => sendCommand("rules");
 // Row 4: 特殊
 document.getElementById("trialFailBtn").onclick = () => sendCommand("trialFail");
 document.getElementById("repairBtn").onclick = () => sendCommand("repair");
+document.getElementById("scoreBtn").onclick = () => sendCommand("score");
 </script>
 </body>
 </html>
