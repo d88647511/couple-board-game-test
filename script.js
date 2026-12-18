@@ -1256,7 +1256,7 @@ const endSound = new Audio("end.mp3");
 endSound.volume = 0.7;
 
 endSound.onended = () => {
-    if (resumeBgm) {
+    if (resumeBgm && !window.__bgmHold) {
         bgm.play().catch(() => {});
     }
 };
@@ -1294,6 +1294,24 @@ function playEventSound(type){
         trialEventSound.play().catch(()=>{});
     }
 }
+
+// 音訊解鎖（2026-12-18）：主持人遙控擲骰是程式觸發、不是主畫面的手勢，
+// 沒先解鎖的話瀏覽器會擋 BGM 與事件音效。主畫面第一次點擊／按鍵時把各音檔靜音播一下再停。
+(function unlockAudioOnce(){
+    const unlock=()=>{
+        [bgm, godEventSound, trialEventSound].forEach(a=>{
+            try{
+                const wasMuted=a.muted; a.muted=true;
+                const p=a.play();
+                if(p&&p.then) p.then(()=>{ if(!musicPlaying||a!==bgm){ a.pause(); a.currentTime=0; } a.muted=wasMuted; }).catch(()=>{ a.muted=wasMuted; });
+            }catch(_){}
+        });
+        window.removeEventListener("pointerdown",unlock);
+        window.removeEventListener("keydown",unlock);
+    };
+    window.addEventListener("pointerdown",unlock);
+    window.addEventListener("keydown",unlock);
+})();
 
 function stopEventSound(type){
     if(type==="god"){ godEventSound.pause(); godEventSound.currentTime=0; }
@@ -2409,8 +2427,8 @@ function startCountdown(resumeSeconds){
     // D12a：倒數只在主持人有開音樂（musicPlaying===true）時才播 bgm；
     // 之前不管有沒有關音樂都自動播起來，且 musicPlaying 旗標沒跟著變，按鈕文字常與實際相反。
     // resumeBgm 改認 musicPlaying：倒數結束的 endSound 播完後，只在原本有開音樂時才恢復 bgm。
-    resumeBgm = musicPlaying;
-    if(musicPlaying && bgm.paused){ bgm.play().catch(()=>{}); }
+    resumeBgm = musicPlaying && !window.__bgmHold;
+    if(musicPlaying && !window.__bgmHold && bgm.paused){ bgm.play().catch(()=>{}); }
 heartSound.pause();
 heartSound.currentTime = 0;
 // D13：重整恢復倒數時從剩餘秒數繼續（resumeSeconds 由 restoreGame 傳入；正常出題為 20 秒）
