@@ -2819,10 +2819,15 @@ transform:scale(.97);
 
 #revealScoreBtn{
     margin-top:clamp(12px,2vh,20px);
-    width:clamp(96px,8.5vw,124px);
+    /* 2026-12-18 Peng：遇見神「✝️ 領受祝福」四字被圓鈕裁掉。
+       改膠囊形自動加寬：一般題「💕 計分」維持近圓形，領受祝福完整顯示。 */
+    width:auto;
+    min-width:clamp(96px,8.5vw,124px);
     height:clamp(96px,8.5vw,124px);
+    padding:0 clamp(24px,2.4vw,36px);
+    box-sizing:border-box;
     flex:none;
-    border-radius:50%;
+    border-radius:999px;
     border:none;
     background:linear-gradient(160deg,#f9a8d4,#ec4899);
     color:#fff;
