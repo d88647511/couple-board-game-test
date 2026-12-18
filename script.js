@@ -95,7 +95,9 @@ function onHostCommand(path, action) {
             return;
         }
         const v = snapshot.val();
-        if (typeof v === "number" && v > (hostLastTs[path] || 0)) {
+        // 2026-12-18：改為「值有變就觸發」，避免手機與主畫面時鐘不一致時
+        // 新時間戳比已記錄的小、指令被吞掉（遠端遙控失效）
+        if (typeof v === "number" && v !== hostLastTs[path]) {
             hostLastTs[path] = v;
             action();
         }
@@ -1923,7 +1925,7 @@ function pickDiceValue(team){
 rollBtn.addEventListener("click",()=>{
 
 // 第一次擲骰自動播放 BGM（2026-12-18 Peng；主頁音樂按鈕已移除，主持人控制台暫停 BGM 仍可用）
-if(!window.__bgmAutoStarted){ window.__bgmAutoStarted=true; if(!musicPlaying){ musicPlaying=true; bgm.play().catch(()=>{}); } }
+if(!musicPlaying){ musicPlaying=true; bgm.play().catch(()=>{}); }
 
 if(gameOver) return;
 
