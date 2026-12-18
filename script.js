@@ -1904,6 +1904,9 @@ function pickDiceValue(team){
 
 rollBtn.addEventListener("click",()=>{
 
+// 第一次擲骰自動播放 BGM（2026-12-18 Peng；主頁音樂按鈕已移除，主持人控制台暫停 BGM 仍可用）
+if(!musicPlaying){ musicPlaying=true; bgm.play().catch(()=>{}); }
+
 if(gameOver) return;
 
 if(activeTeamCount===0){ questionBox.textContent="請先加入至少 2 隊"; return; }
