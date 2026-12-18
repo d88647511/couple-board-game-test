@@ -1297,17 +1297,12 @@ function playEventSound(type){
     }
 }
 
-// 音訊解鎖（2026-12-18）：主持人遙控擲骰是程式觸發、不是主畫面的手勢，
-// 沒先解鎖的話瀏覽器會擋 BGM 與事件音效。主畫面第一次點擊／按鍵時把各音檔靜音播一下再停。
+// 音訊解鎖（2026-12-18）：主畫面第一次點擊／按鍵後，瀏覽器才允許程式觸發的播放
+// （主持人遙控擲骰）。只記錄互動並預載，不靜音試播——試播的非同步暫停會跟擲骰啟動 BGM 打架。
 (function unlockAudioOnce(){
     const unlock=()=>{
-        [bgm, godEventSound, trialEventSound].forEach(a=>{
-            try{
-                const wasMuted=a.muted; a.muted=true;
-                const p=a.play();
-                if(p&&p.then) p.then(()=>{ if(!musicPlaying||a!==bgm){ a.pause(); a.currentTime=0; } a.muted=wasMuted; }).catch(()=>{ a.muted=wasMuted; });
-            }catch(_){}
-        });
+        window.__audioUnlocked=true;
+        try{ bgm.load(); }catch(_){}
         window.removeEventListener("pointerdown",unlock);
         window.removeEventListener("keydown",unlock);
     };
