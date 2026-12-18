@@ -91,7 +91,7 @@ h1{
     <button id="cheerBtn" class="r3"><span class="btn-icon">🎉</span><span class="btn-label">歡呼</span></button>
     <button id="bgmBtn" class="r3"><span class="btn-icon">🔇</span><span class="btn-label">暫停 BGM</span></button>
     <button id="qBtn" class="r3"><span class="btn-icon">❓</span><span class="btn-label">顯示題目</span></button>
-    <button id="rulesBtn" class="r3"><span class="btn-icon">📋</span><span class="btn-label">規則</span></button>
+    <button id="blessingBtn" class="r3" style="background:linear-gradient(135deg,#ffb300,#fb8c00);box-shadow:0 3px 8px rgba(251,140,0,.35)"><span class="btn-icon">✝️</span><span class="btn-label">領受祝福</span></button>
 
     <!-- Row 4: 特殊 / 預留 -->
     <button id="trialFailBtn" class="r4"><span class="btn-icon">🌧️</span><span class="btn-label">試煉失敗</span></button>
@@ -147,7 +147,7 @@ document.getElementById("bgmBtn").onclick = () => {
     label.textContent = isOn ? "播放 BGM" : "暫停 BGM";
 };
 document.getElementById("qBtn").onclick = () => sendCommand("showq");
-document.getElementById("rulesBtn").onclick = () => sendCommand("rules");
+document.getElementById("blessingBtn").onclick = () => sendCommand("blessing");
 
 // Row 4: 特殊
 document.getElementById("trialFailBtn").onclick = () => sendCommand("trialFail");

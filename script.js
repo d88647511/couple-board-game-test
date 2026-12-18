@@ -167,6 +167,11 @@ onHostCommand("host/rules", () => {
     document.getElementById("rulesBtn").click();
 
 });
+onHostCommand("host/blessing", () => {
+    // 2026-12-18 Peng：主控「領受祝福」（原規則鈕位置）＝遇見神揭曉頁按鈕，
+    // 關答案頁、直接 +2、自動下一隊
+    receiveBlessing();
+});
 onHostCommand("host/showq", () => {
     // 原 qBtn 邏輯：把目前題目顯示在全螢幕題目層（qBtn 已隨底部列移除）
     // C6：同時設 pendingQuestion，否則之後按「開始作答」會被守衛擋下；
@@ -1679,6 +1684,10 @@ function showReveal(){
     else { husEl.textContent="（未作答）"; husEl.classList.add("empty"); }
     if(wife){ wifeEl.textContent=wife; wifeEl.classList.remove("empty"); }
     else { wifeEl.textContent="（未作答）"; wifeEl.classList.add("empty"); }
+    // 2026-12-18 Peng：遇見神揭曉頁的計分鈕改「領受祝福」（直接 +2 換隊）；
+    // 一般題維持「計分」回題目頁選 +1/+2
+    const _rsBtn=document.getElementById("revealScoreBtn");
+    if(_rsBtn) _rsBtn.textContent = pendingKind()==="god" ? "✝️ 領受祝福" : "💕 計分";
     overlay.classList.add("show");
     // 長答案自動縮字，確保完整顯示在框內、不裁切不出捲軸
     [husEl,wifeEl].forEach(el=>{
@@ -1689,8 +1698,22 @@ function showReveal(){
     });
 }
 
-// 開獎畫面的計分鈕：回題目畫面，讓主持人點 +1 / +2
+// 2026-12-18 Peng：領受祝福——遇見神專用，關掉答案頁、直接 +2、自動下一隊，
+// 不回題目頁點 +1/+2。主畫面揭曉鈕與主控 host/blessing 同一條路。
+// 防呆：不是遇見神題目時不動作（pending 清掉後重複按也不會重複 +2）。
+function receiveBlessing(){
+    if(pendingKind()!=="god") return;
+    stopAnswerWait(); // 關揭曉／等待／題目層
+    questionOverlay.classList.remove("show");
+    const r=forcedResolve;
+    scoreCurrentTeam(2); // +2、releaseBgm、清 pending、1.2 秒後自動換隊
+    questionBox.textContent="✝️ 領受祝福，＋2 分，自動換到下一隊…";
+    if(r){ forcedResolve=null; r(); } // 終點強制遇見神：接回結算流程
+}
+
+// 開獎畫面的計分鈕：一般題回題目畫面讓主持人點 +1 / +2；遇見神＝領受祝福
 document.getElementById("revealScoreBtn").addEventListener("click",()=>{
+    if(pendingKind()==="god"){ receiveBlessing(); return; }
     document.getElementById("revealOverlay").classList.remove("show");
     questionOverlay.classList.add("show");
     setQuestionButtonsForScore();
@@ -2384,7 +2407,7 @@ window.__cbgtTest = {
     setCurrentTeam: (i)=>{ currentTeam=i; updateTurn(); },
     showReveal, showBigDice, showConfirm,
     setAnswersCache:(v)=>{answersCache=v;}, setQid:(q,at)=>{currentQid=q;questionPushedAt=at||Date.now();},
-    showRepairVerse, hideRepairVerse, showTrialSuccess, startNoTimerWait,
+    showRepairVerse, hideRepairVerse, showTrialSuccess, startNoTimerWait, receiveBlessing,
     setPendingQuestion:(q)=>{pendingQuestion=q;}, getPendingQuestion:()=>pendingQuestion,
     getBgmHold:()=>!!window.__bgmHold, holdBgm, releaseBgm,
     getMusicPlaying:()=>musicPlaying, setMusicPlaying:(v)=>{musicPlaying=!!v;}, isBgmPaused:()=>bgm.paused
