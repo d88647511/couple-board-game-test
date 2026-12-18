@@ -187,6 +187,11 @@ onHostCommand("host/repair", () => {
     hideRepairVerse();
 
 });
+onHostCommand("host/trialSuccess", () => {
+    // 2026-12-18 Peng：主控判定試煉成功——日出過場後換下一隊
+    showTrialSuccess();
+
+});
 // ===============================
 // 夫妻人生旅程
 // script.js (Part 1)
@@ -398,7 +403,8 @@ function pickRepairVerse(){
 }
 
 function showRepairVerse(){
-    // 關閉答題介面
+    // 關閉答題介面（含無讀秒等待／揭曉頁）
+    stopAnswerWait();
     questionOverlay.classList.remove("show");
 
     // === 第一階段：烏雲動畫 ===
@@ -455,8 +461,78 @@ function hideRepairVerse(){
     // 關閉答題視窗（確保不會殘留）
     questionOverlay.classList.remove("show");
 
+    // 2026-12-18 Peng：修復關係結束＝試煉判定失敗流程結束，回到正常流程換下一隊
+    if(pendingKind() === "trial"){
+        pendingQuestion = null;
+        currentDeadline = 0;
+        releaseBgm();
+        if(forcedResolve){ const r = forcedResolve; forcedResolve = null; r(); return; }
+        questionBox.textContent = "🌧️ 試煉結束，自動換到下一隊…";
+        rollBtn.disabled = true;
+        if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = setTimeout(()=>{ autoAdvanceTimer = null; advanceToNextTeam(); }, 800);
+        return;
+    }
+
     // 恢復 BGM
     if(musicPlaying){ bgm.play().catch(()=>{}); }
+}
+
+// 2026-12-18 Peng：試煉成功——太陽升起過場（全黑慢慢變亮、日出同步，約 5.5 秒），
+// 播完換下一隊；期間 BGM hold，結束才恢復。不觸發修復關係流程。
+let sunriseTimer = null;
+function showTrialSuccess(){
+    if(sunriseTimer) return;
+    stopAnswerWait();
+    holdBgm();
+    try{ playEventSound("god"); }catch(_){}
+    let ov = document.getElementById("sunriseOverlay");
+    if(!ov){
+        ov = document.createElement("div");
+        ov.id = "sunriseOverlay";
+        ov.innerHTML =
+          '<div class="sunrise-sky"></div>' +
+          '<div class="sunrise-sun"></div>' +
+          '<div class="sunrise-hill"></div>' +
+          '<div class="sunrise-text">☀️ 試煉成功</div>' +
+          '<div class="sunrise-black"></div>';
+        const st = document.createElement("style");
+        st.textContent =
+          '#sunriseOverlay{position:fixed;inset:0;z-index:99998;display:none;overflow:hidden;background:#000}' +
+          '#sunriseOverlay.show{display:block}' +
+          '.sunrise-sky{position:absolute;inset:0;background:linear-gradient(to top,#ff9a56 0%,#ffd194 35%,#aee3ff 75%,#e8f7ff 100%)}' +
+          '.sunrise-sun{position:absolute;left:50%;bottom:-12vmin;width:24vmin;height:24vmin;margin-left:-12vmin;border-radius:50%;' +
+            'background:radial-gradient(circle,#fffbe6 0%,#ffe082 45%,#ffb300 100%);' +
+            'box-shadow:0 0 12vmin 6vmin rgba(255,193,7,.55);transition:bottom 5s ease-out}' +
+          '.sunrise-hill{position:absolute;left:-10%;right:-10%;bottom:-14vmin;height:24vmin;border-radius:50% 50% 0 0;background:#2e4a3a}' +
+          '.sunrise-text{position:absolute;left:0;right:0;top:16%;text-align:center;font-size:min(9vw,64px);font-weight:800;color:#5b3a1a;' +
+            'text-shadow:0 2px 18px rgba(255,255,255,.9);opacity:0;transition:opacity 1.6s ease 2.6s}' +
+          '.sunrise-black{position:absolute;inset:0;background:#000;opacity:1;transition:opacity 5s linear}' +
+          '#sunriseOverlay.rise .sunrise-black{opacity:0}' +
+          '#sunriseOverlay.rise .sunrise-sun{bottom:34vh}' +
+          '#sunriseOverlay.rise .sunrise-text{opacity:1}';
+        document.head.appendChild(st);
+        document.body.appendChild(ov);
+    }
+    ov.classList.remove("rise");
+    ov.classList.add("show");
+    // 下一幀再加 rise，CSS transition 才會跑（黑→亮＋太陽上升同步）
+    requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add("rise")));
+    sunriseTimer = setTimeout(()=>{
+        sunriseTimer = null;
+        ov.classList.remove("show","rise");
+        try{ stopEventSound("god"); }catch(_){}
+        releaseBgm();
+        if(pendingKind() === "trial"){
+            pendingQuestion = null;
+            currentDeadline = 0;
+            if(forcedResolve){ const r = forcedResolve; forcedResolve = null; r(); return; }
+            questionBox.textContent = "☀️ 試煉成功，自動換到下一隊…";
+            rollBtn.disabled = true;
+            if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
+            autoAdvanceTimer = setTimeout(()=>{ autoAdvanceTimer = null; advanceToNextTeam(); }, 800);
+        }
+    }, 5600);
 }
 
 // -------------------------------
@@ -568,6 +644,25 @@ let currentDeadline = 0;
 // 沒有待答題目時「開始作答」不推題目、不跑倒數
 let pendingQuestion = null;
 let answersCache = {};
+// 2026-12-18 Peng：遇見神／婚姻試煉不讀秒。遇見神無限作答到兩人都送出；
+// 婚姻試煉等主控判定成功（日出）／失敗（修復關係）。一般題維持 20 秒。
+let noTimerWaiting = false;
+let forcedResolve = null; // 終點強制神／試煉的 Promise resolve（判定後接回結算流程，不換隊）
+function pendingKind(){
+    if(!pendingQuestion) return "";
+    if(pendingQuestion.startsWith("✝️")) return "god";
+    if(pendingQuestion.startsWith("🌑")) return "trial";
+    return "normal";
+}
+// 停掉作答等待（倒數或無讀秒）並關閉相關浮層；判定／關閉／計分共用
+function stopAnswerWait(){
+    noTimerWaiting = false;
+    if(typeof countdownTimer !== "undefined" && countdownTimer){ clearInterval(countdownTimer); countdownTimer = null; }
+    try{ heartSound.pause(); heartSound.currentTime = 0; }catch(_){}
+    const co = document.getElementById("countdownOverlay"); if(co) co.classList.remove("show");
+    const ro = document.getElementById("revealOverlay"); if(ro) ro.classList.remove("show");
+    if(typeof questionOverlay !== "undefined" && questionOverlay) questionOverlay.classList.remove("show");
+}
 
 const board = document.getElementById("board");
 
@@ -1448,6 +1543,7 @@ const excellentBtn=document.getElementById("excellentBtn");
 // D15：一般題按「關閉」也算回合結束（0 分），自動換到下一隊——
 // 否則關閉後還停在同一隊、擲骰又恢復，等於同一隊可以免費再骰一次。
 function closeQuestionWithoutScore(){
+    stopAnswerWait(); // 防呆：無讀秒等待中按關閉題目也要能強制結束
     releaseBgm();
     if(!pendingQuestion) return; // 沒有待答題目時只是關掉浮層，不換隊
     currentDeadline=0;
@@ -1468,12 +1564,16 @@ function pushQuestionToFirebase(){
     const qid=Date.now();
     currentQid=qid;
     questionPushedAt=Date.now(); // D16：記下推送時間，供開獎寬鬆比對
-    const deadline=serverNow()+20000; // D2：用伺服器校正時間，不用本地 Date.now()（qid 仍用 Date.now()，只是唯一識別）
-    currentDeadline=deadline; // D13：存下 deadline，重整後可恢復倒數
+    const kind=pendingKind();
+    const noTimer=(kind==="god"||kind==="trial"); // 2026-12-18 Peng：遇見神／婚姻試煉不讀秒
+    const deadline=noTimer?0:serverNow()+20000; // D2：用伺服器校正時間，不用本地 Date.now()（qid 仍用 Date.now()，只是唯一識別）
+    currentDeadline=deadline; // D13：存下 deadline，重整後可恢復倒數（無讀秒題為 0）
     set(ref(db,"rooms/"+ROOM_CODE+"/question"),{
         text:text,
         teamIdx:currentTeam,
         deadline:deadline,
+        noTimer:noTimer,
+        kind:kind,
         qid:qid
     }).catch((e)=>{ console.warn("題目推送失敗",e); });
     saveGame(); // D13：出題當下就存（含 currentQid／currentDeadline／pendingQuestion），重整才有得恢復
@@ -1490,6 +1590,7 @@ function beginAnswering(){
 // 自動換隊計時器（計分後延遲換隊；Undo 時取消，避免還原後還自動跳隊）
 let autoAdvanceTimer=null;
 function scoreCurrentTeam(point){
+    stopAnswerWait();
     releaseBgm();
     addScore(currentTeam, point);
     playScoreSound(); // D12c：計分上揚兩音（放這裡可覆蓋主按鈕與 forceGod／forceTrial 的覆寫 handler）
@@ -1555,6 +1656,7 @@ function _answersForCurrent(){
 
 // 開獎：把雙方答案顯示在開獎畫面（未作答顯示空白）
 function showReveal(){
+    noTimerWaiting=false;
     currentDeadline=0; // D13：已開獎，題目結束，重整不再恢復倒數
     const title=document.getElementById("revealTitle");
     const husEl=document.getElementById("revealHusband");
@@ -1588,6 +1690,7 @@ document.getElementById("revealScoreBtn").addEventListener("click",()=>{
 
 // C6：開獎「跳過計分／直接下一隊」——關開獎層、清掉本題待答狀態，直接走下一隊流程
 document.getElementById("revealSkipBtn").addEventListener("click",()=>{
+    stopAnswerWait();
     document.getElementById("revealOverlay").classList.remove("show");
     pendingQuestion=null;
     document.getElementById("nextBtn").click();
@@ -1805,9 +1908,18 @@ function restoreGame(){
         if(s2) s2.textContent = team.score;
     });
     // D13：答題中途重整——若 deadline 未過期，從剩餘秒數恢復倒數；已過期則提示中斷
-    if(!gameOver && data.currentQid && data.pendingQuestion && data.currentDeadline){
+    if(!gameOver && data.currentQid && data.pendingQuestion && (data.currentDeadline || data.pendingQuestion.startsWith("✝️") || data.pendingQuestion.startsWith("🌑"))){
         const remainMs = data.currentDeadline - serverNow();
-        if(remainMs > 0){
+        if(!data.currentDeadline){
+            // 無讀秒題（遇見神／婚姻試煉）重整後恢復等待，不判中斷
+            currentQid = data.currentQid;
+            currentDeadline = 0;
+            pendingQuestion = data.pendingQuestion;
+            overlayQuestion.textContent = pendingQuestion;
+            questionBox.textContent = pendingQuestion;
+            setQuestionButtonsForAnswer();
+            startNoTimerWait();
+        } else if(remainMs > 0){
             currentQid = data.currentQid;
             currentDeadline = data.currentDeadline;
             pendingQuestion = data.pendingQuestion;
@@ -1866,8 +1978,9 @@ function forceGod(team){
         pendingQuestion="✝️ 遇見神\n"+gq;
         setQuestionButtonsForAnswer();
         questionOverlay.classList.add("show");
-        const handler=()=>{ resolve(); };
-        closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); handler(); };
+        const handler=()=>{ forcedResolve=null; resolve(); };
+        forcedResolve=handler;
+        closeQuestionBtn.onclick=()=>{ stopAnswerWait(); releaseBgm(); pendingQuestion=null; currentDeadline=0; questionOverlay.classList.remove("show"); handler(); };
         correctBtn.onclick=()=>{ scoreCurrentTeam(1); questionOverlay.classList.remove("show"); handler(); };
         excellentBtn.onclick=()=>{ scoreCurrentTeam(2); questionOverlay.classList.remove("show"); handler(); };
     });
@@ -1885,8 +1998,9 @@ function forceTrial(team){
         pendingQuestion="🌑 婚姻試煉\n"+tq;
         setQuestionButtonsForAnswer();
         questionOverlay.classList.add("show");
-        const handler=()=>{ resolve(); };
-        closeQuestionBtn.onclick=()=>{ questionOverlay.classList.remove("show"); handler(); };
+        const handler=()=>{ forcedResolve=null; resolve(); };
+        forcedResolve=handler;
+        closeQuestionBtn.onclick=()=>{ stopAnswerWait(); releaseBgm(); pendingQuestion=null; currentDeadline=0; questionOverlay.classList.remove("show"); handler(); };
         correctBtn.onclick=()=>{ scoreCurrentTeam(1); questionOverlay.classList.remove("show"); handler(); };
         excellentBtn.onclick=()=>{ scoreCurrentTeam(2); questionOverlay.classList.remove("show"); handler(); };
     });
@@ -2412,6 +2526,7 @@ countdownBtn.addEventListener("click",()=>{
 // C11：倒數取消鈕——只做 Undo 的倒數重置部分（停倒數／停心跳聲／關 overlay／
 // 清 pendingQuestion 與 currentQid），不觸發開獎、不動棋子與分數
 document.getElementById("cancelCountdownBtn").addEventListener("click",()=>{
+    noTimerWaiting=false;
     clearInterval(countdownTimer); countdownTimer=null;
     heartSound.pause(); heartSound.currentTime=0;
     endSound.pause(); endSound.currentTime=0;
@@ -2432,8 +2547,27 @@ function updateCountdownRecv(){
     el.textContent="已收到：老公 "+(_a.hus?"✓":"✗")+"　老婆 "+(_a.wife?"✓":"✗");
 }
 
+// 2026-12-18 Peng：遇見神／婚姻試煉無讀秒等待畫面——不倒數、不逾時，
+// 遇見神等兩人都送出才揭曉；婚姻試煉等主控判定成功／失敗。關閉題目可強制結束。
+function startNoTimerWait(){
+    if(!pendingQuestion) return;
+    if(countdownTimer){ clearInterval(countdownTimer); countdownTimer=null; }
+    noTimerWaiting=true;
+    holdBgm();
+    heartSound.pause(); heartSound.currentTime=0;
+    const kind=pendingKind();
+    countdownNumber.textContent = kind==="trial" ? "🌑" : "✝️";
+    setCountdownProgress(20);
+    updateCountdownRecv();
+    overlay.classList.add("show");
+    questionBox.textContent = pendingQuestion + (kind==="trial"
+        ? "\n（不讀秒，等主持人判定成功／失敗）"
+        : "\n（不讀秒，慢慢答，兩人都送出才揭曉）");
+}
+
 function startCountdown(resumeSeconds){
     if(!pendingQuestion) return;
+    if(pendingKind()==="god" || pendingKind()==="trial"){ startNoTimerWait(); return; }
     if(countdownTimer){ clearInterval(countdownTimer); countdownTimer=null; }
     // D12a：倒數只在主持人有開音樂（musicPlaying===true）時才播 bgm；
     // 之前不管有沒有關音樂都自動播起來，且 musicPlaying 旗標沒跟著變，按鈕文字常與實際相反。
@@ -2502,7 +2636,8 @@ function bothAnswered(){
 
 // 夫妻都答完：提前結束倒數、直接開獎
 function finishCountdownEarly(){
-    if(!countdownTimer) return;
+    if(!countdownTimer && !noTimerWaiting) return;
+    noTimerWaiting=false;
     clearInterval(countdownTimer);
     countdownTimer=null;
     heartSound.pause();
@@ -3422,6 +3557,8 @@ if(moving) return;
 
 // A3：Undo 真正重置——停掉倒數／音效／結算與修復經文計時器，清除待答題目
 clearInterval(countdownTimer); countdownTimer=null;
+noTimerWaiting=false; forcedResolve=null;
+if(sunriseTimer){ clearTimeout(sunriseTimer); sunriseTimer=null; const so=document.getElementById("sunriseOverlay"); if(so) so.classList.remove("show","rise"); }
 setCountdownProgress(0);
 heartSound.pause(); heartSound.currentTime=0;
 endSound.pause(); endSound.currentTime=0;
@@ -3554,7 +3691,7 @@ closeWinner.onclick=()=>{
         answersCache = snap.val() || {};
         updateCountdownRecv();
         // 夫妻都答完就提前結束倒數、直接開獎
-        if(countdownTimer && bothAnswered()){
+        if((countdownTimer || noTimerWaiting) && bothAnswered()){
             finishCountdownEarly();
         }
         // D16（2026-12-05）：開獎畫面已顯示時，晚到的答案也要即時補上重畫
@@ -3566,6 +3703,7 @@ closeWinner.onclick=()=>{
     // 作答頁網址（同目錄 answer.html，帶房間碼）
     var answerUrl = new URL("answer.html", location.href);
     answerUrl.searchParams.set("room", roomCode);
+    answerUrl.searchParams.set("v", "73"); // 手機端 answer.html 改版防快取
 
     // 產生 QR Code（容錯等級 H，中央愛心遮住也不影響掃描）
     if (typeof QRCode !== "undefined") {

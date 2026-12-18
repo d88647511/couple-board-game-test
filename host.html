@@ -96,8 +96,8 @@ h1{
     <!-- Row 4: 特殊 / 預留 -->
     <button id="trialFailBtn" class="r4"><span class="btn-icon">🌧️</span><span class="btn-label">試煉失敗</span></button>
     <button id="repairBtn" class="r4"><span class="btn-icon">❤️</span><span class="btn-label">修復關係</span></button>
+    <button id="trialSuccessBtn" class="r4" style="background:linear-gradient(135deg,#ffb300,#fb8c00);box-shadow:0 3px 8px rgba(251,140,0,.35)"><span class="btn-icon">☀️</span><span class="btn-label">試煉成功</span></button>
     <button id="scoreBtn" class="r1"><span class="btn-icon">💖</span><span class="btn-label">加分</span></button>
-    <button class="r4 placeholder"><span class="btn-icon">·</span><span class="btn-label">　</span></button>
 </div>
 
 <script type="module">
@@ -153,6 +153,7 @@ document.getElementById("rulesBtn").onclick = () => sendCommand("rules");
 document.getElementById("trialFailBtn").onclick = () => sendCommand("trialFail");
 document.getElementById("repairBtn").onclick = () => sendCommand("repair");
 document.getElementById("scoreBtn").onclick = () => sendCommand("score");
+document.getElementById("trialSuccessBtn").onclick = () => sendCommand("trialSuccess");
 </script>
 </body>
 </html>

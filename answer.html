@@ -198,6 +198,7 @@ var screens = {
   timeup: document.getElementById('screen-timeup')
 };
 var teamSelect = document.getElementById('teamSelect');
+var currentNoTimer = false; // 遇見神／婚姻試煉不讀秒
 var roleHusband = document.getElementById('roleHusband');
 var roleWife = document.getElementById('roleWife');
 var joinBtn = document.getElementById('joinBtn');
@@ -276,7 +277,7 @@ joinBtn.addEventListener('click', function () {
   // 夫妻都答完：提前結束倒數（大螢幕同時直接開獎）
   onValue(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx), function (snap) {
     var a = snap.val() || {};
-    if (!currentQid || !timerId) return;
+    if (!currentQid || (!timerId && !currentNoTimer)) return;
     var hus = a.husband && a.husband.qid === currentQid;
     var wife = a.wife && a.wife.qid === currentQid;
     if (hus && wife) {
@@ -290,6 +291,11 @@ joinBtn.addEventListener('click', function () {
 
 function startCountdown(deadline) {
   stopCountdown();
+  if (!deadline) { // 無讀秒題：不倒數、不鎖定，等兩人都送出或主持人判定
+    countdownEl.textContent = '∞';
+    countdownEl.classList.remove('low');
+    return;
+  }
   function tick() {
     var remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     countdownEl.textContent = remaining;
@@ -321,6 +327,7 @@ function startQuestion(q) {
   sentMsg.textContent = '✓ 已送出，等另一半'; // D16：新題目來了，把上次的錯誤提示清掉
   sentMsg.classList.remove('show');
   submitted = false;
+  currentNoTimer = !!q.noTimer || !q.deadline;
   show('answer');
   answerInput.focus();
   startCountdown(q.deadline);
