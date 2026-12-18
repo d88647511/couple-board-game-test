@@ -392,22 +392,29 @@ function showRepairVerse(){
     if(musicPlaying){ bgm.pause(); }
     playEventSound("trial");
 
-    // 4 秒後進入第二階段
+    // 預載耶穌圖，避免切換時閃爍
+    const ji=document.getElementById("rvJesus"); if(ji && window.REPAIR_JESUS_IMG && !ji.src) ji.src=window.REPAIR_JESUS_IMG;
+    const rlEl=document.getElementById("repairLeadOverlay");
+    rlEl.classList.remove("show","disperse");
+    // 4 秒後進入第二階段：黑底引言
     repairVerseTimer=setTimeout(()=>{
-        repairVerseTimer=null;
-        // 第一階段結束
         stopEventSound("trial");
         tfEl.classList.remove("show");
-
-        // === 第二階段：黃光經文 ===
-        const v=pickRepairVerse();
-        const ji=document.getElementById("rvJesus"); if(ji && window.REPAIR_JESUS_IMG) ji.src=window.REPAIR_JESUS_IMG;
-        document.getElementById("rvVerse").textContent=v.text;
-        document.getElementById("rvRef").textContent=v.ref;
-        rvEl.classList.add("show");
-
-        // 播放 god-event 音效
-        playEventSound("god");
+        rlEl.classList.add("show");
+        // 引言第 3 秒：神聖音樂起、烏雲散開
+        repairVerseTimer=setTimeout(()=>{
+            playEventSound("god");
+            rlEl.classList.add("disperse");
+            // 1 秒後（引言滿 4 秒）接耶穌經文
+            repairVerseTimer=setTimeout(()=>{
+                repairVerseTimer=null;
+                const v=pickRepairVerse();
+                document.getElementById("rvVerse").textContent=v.text;
+                document.getElementById("rvRef").textContent=v.ref;
+                rvEl.classList.add("show");
+                rlEl.classList.remove("show","disperse");
+            },1000);
+        },3000);
     },4000);
 }
 
@@ -420,6 +427,8 @@ function hideRepairVerse(){
     // 關閉烏雲（以防第一階段還沒結束就被按）
     const tfEl=document.getElementById("trialFailOverlay");
     tfEl.classList.remove("show");
+    const rlEl=document.getElementById("repairLeadOverlay");
+    if(rlEl) rlEl.classList.remove("show","disperse");
 
     // 停止所有特殊音效
     stopEventSound("god");
