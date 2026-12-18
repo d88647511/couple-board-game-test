@@ -115,6 +115,8 @@ onHostCommand("host/score2", () => {
 
 });
 onHostCommand("host/close", () => {
+    // 隨機事件彈窗開著時，「關閉題目」先關事件並執行前進／後退
+    if(window.__pendingEventClose){ window.__pendingEventClose(); return; }
     document.getElementById("closeQuestionBtn").click();
 
 });
@@ -2143,12 +2145,15 @@ function showRandomEvent(){
         // 好事用神的音效、壞事用試煉的音效（重用現有音效）
         try{ playEventSound(ev.kind==="good" ? "god" : "trial"); }catch(_){}
         const closeBtn = document.getElementById("eventCloseBtn");
-        closeBtn.onclick = ()=>{
+        const doClose = ()=>{
             closeBtn.onclick = null; // 防連點重複執行
+            window.__pendingEventClose = null;
             ov.classList.remove("show");
             try{ playClickSound(); }catch(_){}
             executeEventEffect(ev).then(resolve);
         };
+        closeBtn.onclick = doClose;
+        window.__pendingEventClose = doClose; // 主持人「關閉題目」整合觸發
     });
 }
 
