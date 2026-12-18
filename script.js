@@ -1419,6 +1419,7 @@ const excellentBtn=document.getElementById("excellentBtn");
 // D15：一般題按「關閉」也算回合結束（0 分），自動換到下一隊——
 // 否則關閉後還停在同一隊、擲骰又恢復，等於同一隊可以免費再骰一次。
 function closeQuestionWithoutScore(){
+    releaseBgm();
     if(!pendingQuestion) return; // 沒有待答題目時只是關掉浮層，不換隊
     currentDeadline=0;
     pendingQuestion=null;
@@ -1460,6 +1461,7 @@ function beginAnswering(){
 // 自動換隊計時器（計分後延遲換隊；Undo 時取消，避免還原後還自動跳隊）
 let autoAdvanceTimer=null;
 function scoreCurrentTeam(point){
+    releaseBgm();
     addScore(currentTeam, point);
     playScoreSound(); // D12c：計分上揚兩音（放這裡可覆蓋主按鈕與 forceGod／forceTrial 的覆寫 handler）
     currentDeadline=0; // D13：已計分，題目結束，重整不再恢復倒數
@@ -2084,9 +2086,9 @@ moveStepBackward(now-1,target,finish);
 // 0~1s 進場 → 1~4s 展示 → 4~5s 離場
 // -------------------------------
 
-// D12a：神／試煉事件動畫統一採「疊加」——不暫停 bgm，事件音效直接疊在 bgm 上，
-// 動畫結束時不動 bgm（動畫前是什麼狀態、結束後就是什麼狀態）；
-// 只有 showBlessingLead（終點前導）與 showRepairVerse（試煉失敗）會暫停 bgm，且結束時恢復。
+// 2026-12-18 Peng：遇見神／婚姻試煉踩到時停 BGM，直到整個流程結束（計分／關閉／換隊）才恢復，音效才聽得見。
+function holdBgm(){ window.__bgmHold=true; try{ bgm.pause(); }catch(_){} }
+function releaseBgm(){ if(!window.__bgmHold) return; window.__bgmHold=false; if(musicPlaying){ bgm.play().catch(()=>{}); } }
 function showGodAnimation(){
     return new Promise(resolve=>{
         const el=document.getElementById("godOverlay");
@@ -2094,6 +2096,7 @@ function showGodAnimation(){
         const p2=el.querySelector(".god-phase2");
         p1.style.opacity="0"; p2.style.opacity="0";
         el.classList.add("show");
+        holdBgm();
         playEventSound("god");
         // Phase 1: 進場 (0~1s)
         setTimeout(()=>{ p1.style.opacity="1"; },300);
@@ -2112,6 +2115,7 @@ function showTrialAnimation(){
         const p2=el.querySelector(".trial-phase2");
         p1.style.opacity="0"; p2.style.opacity="0";
         el.classList.add("show");
+        holdBgm();
         playEventSound("trial");
         // Phase 1: 進場 (0~1s)
         setTimeout(()=>{ p1.style.opacity="1"; },300);
@@ -2293,6 +2297,7 @@ if(currentSpace.question){
 // 跳過機制：輪到某隊時若 skipNext 為 true，清除旗標並自動再往下一隊跳
 // （不留在該隊、不讓該隊擲骰），最多繞兩圈避免無限迴圈。
 function advanceToNextTeam(){
+    releaseBgm();
     if(gameOver) return;
     if(activeTeamCount===0) return;
     let _guard = 0;
