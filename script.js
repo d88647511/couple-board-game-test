@@ -403,6 +403,7 @@ function pickRepairVerse(){
 }
 
 function showRepairVerse(){
+    if(pendingKind() === "trial") trialRepairPending = true;
     // 關閉答題介面（含無讀秒等待／揭曉頁）
     stopAnswerWait();
     questionOverlay.classList.remove("show");
@@ -462,7 +463,8 @@ function hideRepairVerse(){
     questionOverlay.classList.remove("show");
 
     // 2026-12-18 Peng：修復關係結束＝試煉判定失敗流程結束，回到正常流程換下一隊
-    if(pendingKind() === "trial"){
+    if(trialRepairPending || pendingKind() === "trial"){
+        trialRepairPending = false;
         pendingQuestion = null;
         currentDeadline = 0;
         releaseBgm();
@@ -483,6 +485,7 @@ function hideRepairVerse(){
 let sunriseTimer = null;
 function showTrialSuccess(){
     if(sunriseTimer) return;
+    const wasTrial = pendingKind() === "trial"; // 判定當下鎖定，過場結束必換隊
     stopAnswerWait();
     holdBgm();
     try{ playEventSound("god"); }catch(_){}
@@ -523,7 +526,7 @@ function showTrialSuccess(){
         ov.classList.remove("show","rise");
         try{ stopEventSound("god"); }catch(_){}
         releaseBgm();
-        if(pendingKind() === "trial"){
+        if(wasTrial || pendingKind() === "trial"){
             pendingQuestion = null;
             currentDeadline = 0;
             if(forcedResolve){ const r = forcedResolve; forcedResolve = null; r(); return; }
@@ -647,6 +650,7 @@ let answersCache = {};
 // 2026-12-18 Peng：遇見神／婚姻試煉不讀秒。遇見神無限作答到兩人都送出；
 // 婚姻試煉等主控判定成功（日出）／失敗（修復關係）。一般題維持 20 秒。
 let noTimerWaiting = false;
+let trialRepairPending = false; // 試煉失敗判定當下鎖定，修復流程結束必換隊（pending 中途被清也不漏）
 let forcedResolve = null; // 終點強制神／試煉的 Promise resolve（判定後接回結算流程，不換隊）
 function pendingKind(){
     if(!pendingQuestion) return "";
@@ -2376,7 +2380,10 @@ window.__cbgtTest = {
     getCurrentTeam: ()=>currentTeam,
     setCurrentTeam: (i)=>{ currentTeam=i; updateTurn(); },
     showReveal, showBigDice, showConfirm,
-    setAnswersCache:(v)=>{answersCache=v;}, setQid:(q,at)=>{currentQid=q;questionPushedAt=at||Date.now();}
+    setAnswersCache:(v)=>{answersCache=v;}, setQid:(q,at)=>{currentQid=q;questionPushedAt=at||Date.now();},
+    showRepairVerse, hideRepairVerse, showTrialSuccess, startNoTimerWait,
+    setPendingQuestion:(q)=>{pendingQuestion=q;}, getPendingQuestion:()=>pendingQuestion,
+    getBgmHold:()=>!!window.__bgmHold, holdBgm
 };
 
 async function showQuestion(){
@@ -3557,7 +3564,7 @@ if(moving) return;
 
 // A3：Undo 真正重置——停掉倒數／音效／結算與修復經文計時器，清除待答題目
 clearInterval(countdownTimer); countdownTimer=null;
-noTimerWaiting=false; forcedResolve=null;
+noTimerWaiting=false; forcedResolve=null; trialRepairPending=false;
 if(sunriseTimer){ clearTimeout(sunriseTimer); sunriseTimer=null; const so=document.getElementById("sunriseOverlay"); if(so) so.classList.remove("show","rise"); }
 setCountdownProgress(0);
 heartSound.pause(); heartSound.currentTime=0;
