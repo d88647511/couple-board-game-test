@@ -4015,7 +4015,7 @@ body.global-open #scoreBar{min-height:48px;padding:5px 12px}
 .sc-meta{font-size:clamp(13px,1.05vw,18px);opacity:.92;white-space:nowrap}
 .sc-armed{color:#ffe082;font-weight:800}
 @keyframes capGlow{0%{box-shadow:0 0 0 0 rgba(255,213,77,0)}30%{box-shadow:0 0 34px 10px rgba(255,213,77,.95)}100%{box-shadow:0 0 0 0 rgba(255,213,77,0)}}
-.score-card.cap-glow{animation:capGlow 1.5s ease-out;border-color:#ffe082}
+.score-card.cap-glow{animation:capGlow .65s ease-out;border-color:#ffe082}
 /* 功能按鈕欄（右側面板）預設隱藏，備援才叫出 */
 #rightPanel{display:none}
 body.backup-open #rightPanel{display:flex}

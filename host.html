@@ -120,6 +120,7 @@ h1{
     <button id="globalBonusBtn" style="border:none;border-radius:12px;padding:14px 4px;font-size:15px;font-weight:800;background:linear-gradient(135deg,#ffb300,#fb8c00);color:#fff;cursor:pointer">⏱ 補時 +15 秒</button>
     <button id="globalCancelBtn" style="border:none;border-radius:12px;padding:14px 4px;font-size:15px;font-weight:800;background:linear-gradient(135deg,#546e7a,#37474f);color:#fff;cursor:pointer">✖ 取消事件</button>
   </div>
+  <div id="lastScore" style="text-align:center;font-size:16px;font-weight:800;color:#ffe082;margin-top:12px"></div>
   <div id="backpackList" style="margin-top:12px"></div>
 </div>
 
@@ -251,10 +252,17 @@ function renderSeats(room){
     else if(g.phase==="result") gs.textContent = "結算中…";
     else gs.textContent = "已結束";
   }
+  const ls = room.lastScore;
+  const lsEl = document.getElementById("lastScore");
+  if(lsEl){
+    lsEl.textContent = ls
+      ? ("最近給分：" + TEAM_NAMES[ls.teamIdx] + " 主持+" + ls.host + (ls.bonus ? "・道具+1" : "") + "・合計+" + ls.total)
+      : "";
+  }
   const bpList = document.getElementById("backpackList");
   if(bpList){
     const bp = room.backpack || {};
-    const ITEM_NAMES = {cap:"✨ 上限+1", time:"⏰ 加時"};
+    const ITEM_NAMES = {cap:"✨ 得分加一", time:"⏰ 加時"};
     let bh = '<h2 style="font-size:16px;text-align:center;margin-bottom:6px">🎒 各隊背包</h2>';
     let any=false;
     for(let ti=0; ti<6; ti++){

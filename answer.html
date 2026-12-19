@@ -735,7 +735,7 @@ backBtn.addEventListener('click', function () {
 
 // ---------- 背包道具（2026-12-19）：雙人同時點啟用、armed 等待觸發 ----------
 var ITEM_DEFS = {
-  cap:  {icon:"✨", name:"分數上限+1", desc:"下一次得分自動再 +1（+1 變 +2、+2 變 +3），所有題型適用"},
+  cap:  {icon:"✨", name:"得分加一", desc:"主持人判給 +1/+2 時自動再 +1（每隊每場最多觸發1次）"},
   time: {icon:"⏰", name:"多聊一會",   desc:"下一題一般題 +10 秒（30 秒作答）"}
 };
 var backpackState = {items:[]};
@@ -764,6 +764,7 @@ function bpInitiateArm(bp,itemId,role,now){
   if(bp.pendingArm||bp.pendingCancel||bpArmed(bp)) return undefined;
   var it=bp.items.filter(function(x){return x.id===itemId&&x.status==="available";})[0];
   if(!it) return undefined;
+  if(it.type==="cap" && (bp.capTriggers||0)>=1) return undefined;
   bp.pendingArm={itemId:itemId,type:it.type,by:role,approvals:{},expiresAt:now+10000,at:now};
   bp.pendingArm.approvals[role]=true;
   return bp;
@@ -825,9 +826,11 @@ function renderBackpack(){
     var isArmed=it.status==="armed";
     var pending=bp.pendingArm&&bp.pendingArm.itemId===it.id;
     var status=isArmed?"✅ 已啟用・等待觸發":(pending?"⏳ 等待伴侶同意…":"");
+    var capUsedUp=it.type==="cap"&&(bp.capTriggers||0)>=1;
+    if(capUsedUp&&!isArmed) status="本場已觸發過，停用啟用";
     var btn=isArmed
       ? '<button type="button" class="bp-btn cancel" data-bp-cancel="'+it.id+'">取消啟用（需夫妻同時確認）</button>'
-      : '<button type="button" class="bp-btn" data-bp-arm="'+it.id+'"'+((armed||bp.pendingArm||bp.pendingCancel)?" disabled":"")+'>啟用道具（夫妻同時點）</button>';
+      : '<button type="button" class="bp-btn" data-bp-arm="'+it.id+'"'+((armed||bp.pendingArm||bp.pendingCancel||capUsedUp)?" disabled":"")+'>'+(capUsedUp?"本場已用過":"啟用道具（夫妻同時點）")+'</button>';
     return '<div class="bp-card'+(isArmed?" armed":"")+'"><div class="bp-name">'+def.icon+" "+def.name+'</div>'
       +'<div class="bp-desc">'+def.desc+'</div>'
       +(status?'<div class="bp-status">'+status+'</div>':"")+btn+'</div>';

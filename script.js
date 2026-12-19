@@ -1556,13 +1556,13 @@ function playTurnSound(){ _playTone(440, 0, 0.1, 0.15); _playTone(587, 0.08, 0.1
 })();
 
 // 得分飄字：從該隊人偶頭頂飄起 +1 / +2
-function floatScore(index, point){
+function floatScore(index, point, label){
     const piece = document.getElementById("piece" + index);
     if(!piece) return;
     const r = piece.getBoundingClientRect();
     const el = document.createElement("div");
     el.className = "score-float";
-    el.textContent = "+" + point;
+    el.textContent = label || ("+" + point);
     el.style.left = (r.left + r.width / 2) + "px";
     el.style.top = (r.top - 6) + "px";
     document.body.appendChild(el);
@@ -1670,17 +1670,25 @@ function presentTrialQuestion(tq){
 }
 // 自動換隊計時器（計分後延遲換隊；Undo 時取消，避免還原後還自動跳隊）
 let autoAdvanceTimer=null;
-function scoreCurrentTeam(point){
+function scoreCurrentTeam(point, opts){
     stopAnswerWait();
     releaseBgm();
-    // 分數上限+1卡：下一次得分自動再+1（+1變+2、+2變+3），發光動畫，觸發即消耗
+    // 得分加一卡：只有主持人實際判給+1/+2才觸發自動再+1；系統自動給分（領受祝福等 opts.auto）不觸發不消耗；
+    // 給0分/取消題不走這裡，卡片繼續 armed。每隊每場最多觸發1次（bpConsumeArmed 把關）。
+    const hostPoint=point;
     let capBonus=false;
-    if(point>0 && consumeArmedItem(currentTeam,"cap")){ point+=1; capBonus=true; glowScoreCard(currentTeam); }
+    if(point>0 && !(opts&&opts.auto) && consumeArmedItem(currentTeam,"cap")){
+        point+=1; capBonus=true; glowScoreCard(currentTeam); floatScore(currentTeam,1,"道具+1");
+    }
     addScore(currentTeam, point);
+    if(ROOM_CODE){
+        set(ref(db,"rooms/"+ROOM_CODE+"/lastScore"),
+            {teamIdx:currentTeam,host:hostPoint,bonus:capBonus?1:0,total:point,at:serverNow()}).catch(()=>{});
+    }
     playScoreSound(); // D12c：計分上揚兩音（放這裡可覆蓋主按鈕與 forceGod／forceTrial 的覆寫 handler）
     currentDeadline=0; // D13：已計分，題目結束，重整不再恢復倒數
     pendingQuestion=null;
-    questionBox.textContent="已＋"+point+" 分"+(capBonus?"（含上限卡額外 +1 ✨）":"")+"，自動換到下一隊…";
+    questionBox.textContent="主持+"+hostPoint+(capBonus?"・道具+1":"")+"・合計+"+point+" 分，自動換到下一隊…";
     rollBtn.disabled=true;
     // 自動換隊：讓主持人看一下計分結果，再自動跳到下一隊（不再需要手動按下一隊）
     if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
@@ -1841,7 +1849,7 @@ function receiveBlessing(){
     stopAnswerWait(); // 關揭曉／等待／題目層
     questionOverlay.classList.remove("show");
     const r=forcedResolve;
-    scoreCurrentTeam(2); // +2、releaseBgm、清 pending、1.2 秒後自動換隊
+    scoreCurrentTeam(2,{auto:true}); // 系統自動給分：不觸發得分加一卡
     questionBox.textContent="✝️ 領受祝福，＋2 分，自動換到下一隊…";
     if(r){ forcedResolve=null; r(); } // 終點強制遇見神：接回結算流程
 }
@@ -2564,7 +2572,7 @@ function executeEventEffect(ev){
 // Firebase：rooms/{room}/backpack/{team} = {items:[{id,type,status}],pendingArm,pendingCancel,pendingGain,lastGain}
 // -------------------------------
 const ITEM_DEFS = {
-    cap:  {icon:"✨", name:"分數上限+1", desc:"下一次得分自動再 +1（+1 變 +2、+2 變 +3）"},
+    cap:  {icon:"✨", name:"得分加一", desc:"主持人判給 +1/+2 時自動再 +1（每隊每場最多觸發1次）"},
     time: {icon:"⏰", name:"多聊一會",   desc:"下一題一般題 +10 秒（30 秒作答）"}
 };
 function _bpNorm(bp){
@@ -2608,6 +2616,7 @@ function bpInitiateArm(bp, itemId, role, now){
     if(bp.pendingArm || bp.pendingCancel || _bpArmed(bp)) return undefined;
     const it=bp.items.find(x=>x.id===itemId && x.status==="available");
     if(!it) return undefined;
+    if(it.type==="cap" && (bp.capTriggers||0)>=1) return undefined; // 得分加一每隊每場最多觸發1次，達上限停用啟用
     bp.pendingArm={itemId:itemId,type:it.type,by:role,approvals:{[role]:true},expiresAt:now+10000,at:now};
     return bp;
 }
@@ -2660,9 +2669,11 @@ function bpDeclineCancel(bp){
 // 主畫面觸發消耗：armed 且型別符合才消耗（去重：消耗後 items 移除，重複呼叫回 undefined）
 function bpConsumeArmed(bp, type){
     bp=_bpNorm(bp);
+    if(type==="cap" && (bp.capTriggers||0)>=1) return undefined;
     const idx=bp.items.findIndex(it=>it.status==="armed" && it.type===type);
     if(idx<0) return undefined;
     bp.items.splice(idx,1);
+    if(type==="cap") bp.capTriggers=(bp.capTriggers||0)+1;
     if(bp.pendingCancel) delete bp.pendingCancel;
     return bp;
 }
@@ -2702,7 +2713,7 @@ function glowScoreCard(teamIdx){
     card.classList.remove("cap-glow");
     void card.offsetWidth;
     card.classList.add("cap-glow");
-    setTimeout(()=>card.classList.remove("cap-glow"),1600);
+    setTimeout(()=>card.classList.remove("cap-glow"),700);
 }
 // 踩物資格：隨機給一張卡；滿包由手機15秒內選替換（逾時放棄）
 async function handleSupplyTile(){
@@ -2882,8 +2893,7 @@ function finishGlobalEvent(){
     // 發獎（含上限卡：下一次得分自動再+1）
     Object.keys(awards).forEach(k=>{
         const i=Number(k);
-        let pts=awards[i];
-        if(consumeArmedItem(i,"cap")){ pts+=1; glowScoreCard(i); }
+        const pts=awards[i]; // 系統自動給分，不觸發得分加一卡
         addScore(i,pts);
     });
     publishGlobalState();
