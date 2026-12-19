@@ -2015,6 +2015,7 @@ flex-shrink:0;
 .dot.green{background:#2ecc71;}
 .dot.yellow{background:#ffd43b;}
 .dot.purple{background:#9b59b6;}
+.dot.orange{background:#f08c00;}
 
 /* =========================
    骰子
@@ -2362,7 +2363,8 @@ animation:pulse .9s infinite;
 
 /* C6：開獎「跳過計分」按鈕（次要樣式，白底粉框、圓角長條） */
 #revealSkipBtn{
-    margin-top:16px;
+    margin-top:12px;
+    flex:none;
     width:auto;
     min-width:260px;
     height:auto;
@@ -2745,7 +2747,8 @@ transform:scale(.97);
     display:none;
     flex-direction:column;
     align-items:center;
-    padding:48px 40px 36px;
+    padding:clamp(20px,3.5vh,40px) clamp(20px,3vw,48px) clamp(16px,2.5vh,30px);
+    box-sizing:border-box;
     z-index:10003;
 }
 
@@ -2754,22 +2757,22 @@ transform:scale(.97);
 }
 
 #revealTitle{
-    font-size:44px;
+    font-size:clamp(26px,2.4vw,38px);
     font-weight:900;
     color:#5b3a44;
     text-align:center;
     line-height:1.4;
-    max-width:1200px;
-    margin-bottom:32px;
+    max-width:1300px;
+    margin-bottom:clamp(14px,2.5vh,26px);
     white-space:pre-line;
 }
 
 .reveal-boards{
     flex:1;
     width:100%;
-    max-width:1400px;
+    max-width:1500px;
     display:flex;
-    gap:36px;
+    gap:clamp(16px,2vw,32px);
     min-height:0;
 }
 
@@ -2781,15 +2784,17 @@ transform:scale(.97);
     box-shadow:0 12px 36px rgba(244,114,182,.25);
     display:flex;
     flex-direction:column;
-    padding:28px 32px;
+    padding:clamp(16px,2.2vh,26px) clamp(18px,2vw,32px);
     min-height:0;
+    min-width:0;
+    overflow:hidden;
 }
 
 .reveal-who{
-    font-size:32px;
+    font-size:clamp(22px,1.7vw,30px);
     font-weight:900;
     text-align:center;
-    margin-bottom:18px;
+    margin-bottom:clamp(8px,1.5vh,16px);
 }
 
 .reveal-who.husband{ color:#5b8bc4; }
@@ -2797,11 +2802,12 @@ transform:scale(.97);
 
 .reveal-answer{
     flex:1;
-    font-size:38px;
-    line-height:1.6;
+    font-size:clamp(18px,1.25vw,24px);
+    line-height:1.55;
     color:#5b3a44;
     font-weight:700;
-    overflow:auto;
+    overflow:hidden;
+    min-height:0;
     white-space:pre-wrap;
     word-break:break-word;
 }
@@ -2812,16 +2818,23 @@ transform:scale(.97);
 }
 
 #revealScoreBtn{
-    margin-top:28px;
-    width:170px;
-    height:170px;
-    border-radius:50%;
+    margin-top:clamp(12px,2vh,20px);
+    /* 2026-12-18 Peng：遇見神「✝️ 領受祝福」四字被圓鈕裁掉。
+       改膠囊形自動加寬：一般題「💕 計分」維持近圓形，領受祝福完整顯示。 */
+    width:auto;
+    min-width:clamp(96px,8.5vw,124px);
+    height:clamp(96px,8.5vw,124px);
+    padding:0 clamp(24px,2.4vw,36px);
+    box-sizing:border-box;
+    flex:none;
+    border-radius:999px;
     border:none;
     background:linear-gradient(160deg,#f9a8d4,#ec4899);
     color:#fff;
-    font-size:34px;
+    font-size:clamp(22px,1.6vw,28px);
     font-weight:900;
     letter-spacing:2px;
+    white-space:nowrap;
     box-shadow:0 10px 28px rgba(236,72,153,.4);
     cursor:pointer;
 }
@@ -3239,7 +3252,7 @@ opacity:.85;
 #repairVerseOverlay{
     position:fixed;
     inset:0;
-    background:linear-gradient(180deg,#fff8f2,#ffeef4);
+    background:#0b1026;
     display:none;
     justify-content:center;
     align-items:center;
@@ -3578,7 +3591,7 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
     filter:drop-shadow(0 2px 3px rgba(150,80,110,.3));
 }
 /* =========================
-   慢慢飄的雲（transform 動畫，不觸發重繪，效能安全）
+   靜態雲（2026-12-16 Peng 決定：電視/低效能裝置考量，停止漂移動畫，保留視覺）
 ========================= */
 .drift-cloud{
     position:fixed;
@@ -3586,15 +3599,10 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
     background:radial-gradient(ellipse at center, rgba(255,255,255,.85) 0%, rgba(255,255,255,0) 70%);
     pointer-events:none;
     z-index:0;
-    animation:cloudDrift linear infinite;
 }
-.drift-cloud.c1{width:260px;height:100px;top:12%;animation-duration:150s;}
-.drift-cloud.c2{width:200px;height:80px;top:58%;animation-duration:110s;animation-delay:-40s;}
-.drift-cloud.c3{width:320px;height:120px;top:78%;animation-duration:190s;animation-delay:-90s;}
-@keyframes cloudDrift{
-    from{transform:translateX(-25vw);}
-    to{transform:translateX(125vw);}
-}
+.drift-cloud.c1{width:260px;height:100px;top:12%;left:8%;}
+.drift-cloud.c2{width:200px;height:80px;top:58%;left:68%;}
+.drift-cloud.c3{width:320px;height:120px;top:78%;left:28%;}
 
 /* =========================
    分層棋盤圖（2026-11-28）：棋盤圖在下、真格子透明在上
@@ -3924,3 +3932,62 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
         min-width:0;
     }
 }
+
+/* 2026-12-17 電視實機修復：中央 2D 大骰子 + 遊戲內確認視窗 + 開獎答案保底 */
+#diceOverlay{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:10004;pointer-events:none;background:rgba(91,58,68,.18);}
+#diceOverlay.show{display:flex;}
+#diceBigFace{width:clamp(96px,7.5vw,118px);height:clamp(96px,7.5vw,118px);background:#fff;border:5px solid #f9a8d4;border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.3);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:15px;box-sizing:border-box;will-change:transform;}
+#diceBigFace .pip{width:18px;height:18px;}
+#diceBigFace .pip-one{background:#ff4d88;width:28px;height:28px;}
+#diceBigNum{margin-top:14px;font-size:clamp(24px,1.9vw,30px);font-weight:900;color:#fff;text-shadow:0 3px 12px rgba(0,0,0,.45);}
+/* 2026-12-17 Peng 要求：骰子滾進來（2D 位移＋旋轉＋彈跳，電視不支援 3D） */
+#diceOverlay.rolling #diceBigFace{animation:diceRollIn .9s cubic-bezier(.22,.75,.32,1) both;}
+#diceOverlay.rolling #diceBigNum{animation:diceNumIn .35s ease-out .82s both;}
+@keyframes diceRollIn{
+    0%{transform:translate(-44vw,-16vh) rotate(-720deg) scale(.55);}
+    35%{transform:translate(-17vw,5vh) rotate(-360deg) scale(.92);}
+    55%{transform:translate(-6vw,-3.5vh) rotate(-155deg) scale(1.06);}
+    72%{transform:translate(1.8vw,1.8vh) rotate(22deg) scale(.96);}
+    86%{transform:translate(-.6vw,-.8vh) rotate(-7deg) scale(1.02);}
+    100%{transform:translate(0,0) rotate(0deg) scale(1);}
+}
+@keyframes diceNumIn{
+    from{opacity:0;transform:translateY(8px) scale(.8);}
+    to{opacity:1;transform:translateY(0) scale(1);}
+}
+#confirmModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:10005;background:rgba(91,58,68,.45);}
+#confirmModal.show{display:flex;}
+.confirm-box{background:#fff;border-radius:28px;padding:44px 48px;max-width:640px;width:86%;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.3);}
+#confirmMsg{font-size:32px;font-weight:800;color:#5b3a44;line-height:1.5;margin-bottom:32px;}
+.confirm-btns{display:flex;gap:20px;justify-content:center;}
+.confirm-btns button{width:auto;padding:16px 44px;font-size:26px;border-radius:999px;margin:0;}
+#confirmCancelBtn{background:#f3e2e8;color:#5b3a44;}
+#confirmOkBtn{background:linear-gradient(160deg,#f9a8d4,#ec4899);color:#fff;}
+.reveal-board{min-height:0;}
+.reveal-answer{min-height:0;color:#5b3a44;}
+
+/* Q版耶穌修復畫面（2026-12-18） */
+#rvJesus{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:rvJesusIn 2.2s ease both}
+@keyframes rvJesusIn{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:scale(1)}}
+.rv-shade{position:absolute;inset:0;background:linear-gradient(transparent 52%,rgba(5,8,25,.9) 92%);pointer-events:none}
+#repairVerseOverlay .rv-card{position:absolute;left:0;right:0;bottom:4vh;max-width:none;padding:0 3vw}
+#repairVerseOverlay .rv-verse{white-space:nowrap;font-size:min(3.4vw,34px);line-height:1.4;color:#fff;font-weight:700;text-shadow:0 2px 14px #000}
+#repairVerseOverlay .rv-ref{margin-top:8px;font-size:min(2.2vw,20px);color:#ffd98a;text-shadow:0 2px 10px #000}
+
+/* 修復引言：黑底＋烏雲散開（2026-12-18） */
+#repairLeadOverlay{position:fixed;inset:0;background:#05070f;display:none;justify-content:center;align-items:center;z-index:10002;overflow:hidden;opacity:0;transition:opacity .8s ease}
+#repairLeadOverlay.show{display:flex;opacity:1}
+.rl-text{position:relative;z-index:2;text-align:center;color:#fff;font-size:min(4.2vw,40px);font-weight:700;line-height:1.9;letter-spacing:2px;text-shadow:0 2px 18px rgba(0,0,0,.8);animation:rlTextIn 1.6s ease both;transition:opacity 1s ease}
+@keyframes rlTextIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.rl-cloud{position:absolute;top:-10%;width:75%;height:120%;pointer-events:none;filter:blur(6px);transition:transform 1.4s cubic-bezier(.4,0,.2,1),opacity 1.4s ease}
+.rl-cloud-l{left:-18%;background:radial-gradient(ellipse at 35% 50%,rgba(90,100,120,.85) 0%,rgba(45,52,68,.55) 45%,transparent 72%);animation:tfFogDrift 5s ease-in-out infinite alternate}
+.rl-cloud-r{right:-18%;background:radial-gradient(ellipse at 65% 50%,rgba(90,100,120,.85) 0%,rgba(45,52,68,.55) 45%,transparent 72%);animation:tfFogDrift2 5.5s ease-in-out infinite alternate}
+#repairLeadOverlay.disperse .rl-cloud-l{transform:translateX(-70%);opacity:0}
+#repairLeadOverlay.disperse .rl-cloud-r{transform:translateX(70%);opacity:0}
+#repairLeadOverlay.disperse .rl-text{opacity:0}
+#repairLeadOverlay.disperse{background:radial-gradient(circle at 50% 45%,rgba(255,220,150,.35),#05070f 70%)}
+
+/* 共鳴星（2026-12-19）：隊伍欄星數、揭曉本題星數、結算頒獎 */
+.teamStars{width:44px;text-align:center;font-size:15px;font-weight:900;color:#f59e0b;flex-shrink:0}
+#revealStars{margin-top:clamp(10px,1.8vh,18px);font-size:clamp(22px,2vw,32px);font-weight:900;color:#f59e0b;min-height:1.4em;text-align:center}
+#winnerStars{margin-top:14px;font-size:clamp(24px,2.6vw,40px);font-weight:900;color:#ffe9a8;text-align:center}
