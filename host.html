@@ -13,7 +13,7 @@ body{
     min-height:100dvh;
     display:flex;
     flex-direction:column;
-    overflow:hidden;
+    overflow-y:auto;
 }
 h1{
     color:#fff;
@@ -68,6 +68,18 @@ h1{
 
 /* BGM active state */
 .bgm-on{background:linear-gradient(135deg,#66bb6a,#43a047) !important;box-shadow:0 3px 8px rgba(67,160,71,.35) !important}
+/* 連線狀態面板（2026-12-19） */
+#seatPanel{margin-top:14px;background:#23233d;border-radius:16px;padding:12px;color:#e8e8f5}
+#seatPanel h2{font-size:16px;text-align:center;margin-bottom:8px}
+#seatRoom{text-align:center;font-size:13px;color:#9aa0c3;margin-bottom:8px}
+.seat-row{display:flex;align-items:center;gap:8px;padding:7px 4px;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
+.seat-who{font-weight:700;min-width:86px}
+.seat-status{flex:1;color:#c9cdea}
+.seat-status .on{color:#66bb6a;font-weight:800}
+.seat-status .off{color:#ffb74d;font-weight:800}
+.seat-status .wait{color:#ff8a80;font-weight:800}
+.seat-row button{border:none;border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700;cursor:pointer;background:#42a5f5;color:#fff}
+.seat-row button.release{background:#546e7a}
 </style>
 </head>
 <body>
@@ -100,9 +112,15 @@ h1{
     <button id="scoreBtn" class="r1"><span class="btn-icon">💖</span><span class="btn-label">加分</span></button>
 </div>
 
+<div id="seatPanel">
+  <h2>📱 連線狀態</h2>
+  <div id="seatRoom">等待主畫面房間…</div>
+  <div id="seatList"></div>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
-import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+import { getDatabase, ref, set, onValue, remove, runTransaction } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBg-YvvfUNvJNDYlzyd2bA0MuWXotvz5sg",
@@ -154,6 +172,96 @@ document.getElementById("trialFailBtn").onclick = () => sendCommand("trialFail")
 document.getElementById("repairBtn").onclick = () => sendCommand("repair");
 document.getElementById("scoreBtn").onclick = () => sendCommand("score");
 document.getElementById("trialSuccessBtn").onclick = () => sendCommand("trialSuccess");
+
+// ---------- 連線狀態面板（2026-12-19）：seatOwners 與 presence 分離 ----------
+// 房間碼：?room= 優先，否則跟主畫面寫的 host/currentRoom
+let seatRoom = new URLSearchParams(location.search).get("room") || "";
+let seatUnsub = null;
+const TEAM_NAMES = ["第一隊","第二隊","第三隊","第四隊","第五隊","第六隊"];
+function fmtTime(ts){
+  if(!ts) return "";
+  const d = new Date(ts);
+  return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0") + ":" + String(d.getSeconds()).padStart(2,"0");
+}
+function renderSeats(room){
+  const list = document.getElementById("seatList");
+  document.getElementById("seatRoom").textContent = seatRoom ? ("房間 " + seatRoom) : "等待主畫面房間…";
+  if(!room){ list.innerHTML = ""; return; }
+  const owners = room.seatOwners || {};
+  const presence = room.presence || {};
+  const requests = room.transferRequests || {};
+  const question = room.question || {};
+  const answers = room.answers || {};
+  const teams = room.teams || {};
+  let html = "";
+  for(let ti=0; ti<6; ti++){
+    const teamActive = teams[ti] && teams[ti].active;
+    for(const role of ["husband","wife"]){
+      const owner = owners[ti] && owners[ti][role];
+      const conns = presence[ti] && presence[ti][role] ? Object.keys(presence[ti][role]) : [];
+      const req = requests[ti] && requests[ti][role];
+      if(!teamActive && !owner && !req && conns.length===0) continue;
+      let status;
+      if(req) status = '<span class="wait">⏳ 等待移轉確認</span>';
+      else if(owner && owner.released) status = '<span class="off">座位已釋放</span>';
+      else if(owner && conns.length>0) status = '<span class="on">🟢 在線</span>';
+      else if(owner) status = '<span class="off">🟠 離線・座位保留</span>';
+      else status = '未加入';
+      const submitted = question.qid && answers[ti] && answers[ti][role] && answers[ti][role].qid === question.qid;
+      const meta = [
+        owner && owner.lastSeenAt ? "最後連線 " + fmtTime(owner.lastSeenAt) : "",
+        question.qid && question.teamIdx===ti ? (submitted ? "本題已提交 ✓" : "本題未提交") : ""
+      ].filter(Boolean).join("・");
+      html += '<div class="seat-row"><span class="seat-who">' + TEAM_NAMES[ti] + '・' + (role==="husband"?"老公":"老婆") + '</span>'
+        + '<span class="seat-status">' + status + (meta ? '<br>' + meta : '') + '</span>'
+        + (req ? '<button type="button" data-transfer="' + ti + ':' + role + '">移轉身分</button>' : '')
+        + (owner && !owner.released ? '<button type="button" class="release" data-release="' + ti + ':' + role + '">釋放座位</button>' : '')
+        + '</div>';
+    }
+  }
+  list.innerHTML = html || '<div class="seat-row"><span class="seat-status">尚無手機加入</span></div>';
+  list.querySelectorAll("[data-transfer]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const [ti, role] = btn.dataset.transfer.split(":");
+      transferSeat(Number(ti), role);
+    };
+  });
+  list.querySelectorAll("[data-release]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const [ti, role] = btn.dataset.release.split(":");
+      if(confirm("釋放" + TEAM_NAMES[ti] + (role==="husband"?"老公":"老婆") + "的座位？該手機會被登出座位。")) releaseSeat(Number(ti), role);
+    };
+  });
+}
+async function transferSeat(ti, role){
+  const reqSnap = await new Promise(res=>onValue(ref(db,"rooms/"+seatRoom+"/transferRequests/"+ti+"/"+role), res, {onlyOnce:true}));
+  const req = reqSnap.val();
+  if(!req || !req.clientId) return;
+  // transaction 換 owner 並 ownerEpoch+1，舊手機之後寫入被拒
+  await runTransaction(ref(db,"rooms/"+seatRoom+"/seatOwners/"+ti+"/"+role), cur=>{
+    return { clientId:req.clientId, ownerEpoch:((cur&&cur.ownerEpoch)||0)+1, claimedAt:Date.now(), lastSeenAt:Date.now(), transferred:true };
+  });
+  await remove(ref(db,"rooms/"+seatRoom+"/transferRequests/"+ti+"/"+role));
+}
+async function releaseSeat(ti, role){
+  await runTransaction(ref(db,"rooms/"+seatRoom+"/seatOwners/"+ti+"/"+role), cur=>{
+    if(!cur) return cur;
+    return { released:true, ownerEpoch:(cur.ownerEpoch||0)+1, releasedAt:Date.now() };
+  });
+  await remove(ref(db,"rooms/"+seatRoom+"/transferRequests/"+ti+"/"+role)).catch(()=>{});
+}
+function watchRoom(){
+  if(seatUnsub) seatUnsub();
+  if(!seatRoom){ renderSeats(null); return; }
+  seatUnsub = onValue(ref(db,"rooms/"+seatRoom), snap=>renderSeats(snap.val()||{}));
+}
+if(seatRoom){ watchRoom(); }
+else {
+  onValue(ref(db,"host/currentRoom"), snap=>{
+    const code = snap.val();
+    if(code && code !== seatRoom){ seatRoom = code; watchRoom(); }
+  });
+}
 </script>
 </body>
 </html>

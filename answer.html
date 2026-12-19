@@ -113,6 +113,12 @@
   .timeup { text-align: center; margin-top: 90px; }
   .timeup h2 { font-size: 36px; font-weight: 800; color: #5b3a44; letter-spacing: 4px; }
   .timeup p { color: #a97b86; font-size: 17px; margin-top: 16px; line-height: 1.7; }
+  /* 共鳴星畫面 */
+  .star-big { text-align:center; font-size:110px; margin:44px 0 4px; animation:heartbeat 1.6s ease-in-out infinite; }
+  .star-btn { margin-top:26px; width:100%; border:none; border-radius:999px; padding:22px 0; font-size:26px; font-weight:800; letter-spacing:3px; color:#7a4a00; background:linear-gradient(160deg,#ffe9a8,#fbbf24); box-shadow:0 8px 22px rgba(251,191,36,.45); cursor:pointer; }
+  .star-btn:active { transform:scale(.98); }
+  .star-btn:disabled { opacity:.55; box-shadow:none; cursor:default; }
+  .conn-note { text-align:center; color:#c25a7e; font-size:14px; font-weight:700; margin-top:12px; min-height:20px; }
 </style>
 </head>
 <body>
@@ -146,7 +152,8 @@
     <div class="big-heart">♥</div>
     <div class="standby-title">等待題目…</div>
     <p class="standby-sub">輪到你們時，題目會出現在這裡</p>
-    <p class="standby-note">請把手機放在身邊，不要關掉頁面</p>
+    <p class="standby-note">斷線或鎖屏後回來，會自動回到原隊伍原身分</p>
+    <p class="conn-note" id="connNote"></p>
   </section>
 
   <!-- 3. 作答頁面 -->
@@ -170,11 +177,32 @@
     <button class="primary-btn ghost" id="backBtn" type="button">回到待機</button>
   </section>
 
+  <!-- 5. 共鳴星：揭曉後其他隊伍送星 -->
+  <section id="screen-star" class="screen">
+    <div class="who" id="starWho">第一隊 · 老公</div>
+    <div class="star-big">⭐</div>
+    <div class="standby-title">有共鳴嗎？</div>
+    <p class="standby-sub" id="starSub">看了大螢幕上這對夫妻的答案<br>若有共鳴，送一顆星給他們</p>
+    <button class="star-btn" id="starBtn" type="button">⭐ 送共鳴星</button>
+    <div class="sent-msg" id="starSentMsg">⭐ 已送出，謝謝你的共鳴</div>
+    <p class="standby-note">不送也可以，不扣分</p>
+  </section>
+
+  <!-- 6. 座位衝突／被移轉 -->
+  <section id="screen-conflict" class="screen">
+    <div class="timeup">
+      <h2 id="conflictTitle">此身分已在另一台手機使用</h2>
+      <p id="conflictText">同一隊同一身分同時只能有一支手機。<br>若這支才是正確的，請主持人在控制台按「移轉身分」。</p>
+    </div>
+    <button class="primary-btn" id="transferBtn" type="button">請主持人移轉</button>
+    <button class="primary-btn ghost" id="reselectBtn" type="button">改選隊伍／身分</button>
+  </section>
+
 </div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
-import { getDatabase, ref, set, onValue, onDisconnect } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+import { getDatabase, ref, set, get, onValue, onDisconnect, runTransaction, off } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBg-YvvfUNvJNDYlzyd2bA0MuWXotvz5sg",
@@ -188,17 +216,42 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-// 房間碼（由 QR 網址 ?room=XXXX 帶入）
-const ROOM = new URLSearchParams(location.search).get("room") || "";
+// ---------- 連線機制（2026-12-19）：身份保存＋自動重聯＋座位/presence 分離 ----------
+// 房間碼由 QR ?room=XXXX 帶入；沒帶時用上次存的房間（重開頁面不用重掃）
+var ROOM = new URLSearchParams(location.search).get("room") || "";
+var SEAT_KEY = "cbgtSeatV1";
+var CLIENT_KEY = "cbgtClientId";
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+var clientId = lsGet(CLIENT_KEY);
+if (!clientId) {
+  clientId = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  lsSet(CLIENT_KEY, clientId);
+}
+function loadSavedSeat(){
+  try { var o = JSON.parse(lsGet(SEAT_KEY) || "null"); return (o && o.roomId && typeof o.teamId === "number" && o.role) ? o : null; }
+  catch(e){ return null; }
+}
+function saveSeat(){
+  lsSet(SEAT_KEY, JSON.stringify({ version:1, roomId:ROOM, teamId:teamIdx, role:role, clientId:clientId, lastSeen:Date.now() }));
+}
+// 伺服器時間校正：deadline 以伺服器時間為準，手機時鐘不準也不影響
+var serverTimeOffset = 0;
+onValue(ref(db, ".info/serverTimeOffset"), function(snap){
+  if (typeof snap.val() === "number") serverTimeOffset = snap.val();
+});
+function serverNow(){ return Date.now() + serverTimeOffset; }
 
 var screens = {
   select: document.getElementById('screen-select'),
   standby: document.getElementById('screen-standby'),
   answer: document.getElementById('screen-answer'),
-  timeup: document.getElementById('screen-timeup')
+  timeup: document.getElementById('screen-timeup'),
+  star: document.getElementById('screen-star'),
+  conflict: document.getElementById('screen-conflict')
 };
 var teamSelect = document.getElementById('teamSelect');
-var currentNoTimer = false; // 遇見神／婚姻試煉不讀秒
+var currentNoTimer = false;
 var roleHusband = document.getElementById('roleHusband');
 var roleWife = document.getElementById('roleWife');
 var joinBtn = document.getElementById('joinBtn');
@@ -212,27 +265,37 @@ var answerInput = document.getElementById('answerInput');
 var submitBtn = document.getElementById('submitBtn');
 var sentMsg = document.getElementById('sentMsg');
 var backBtn = document.getElementById('backBtn');
+var connNote = document.getElementById('connNote');
+var starWho = document.getElementById('starWho');
+var starBtn = document.getElementById('starBtn');
+var starSentMsg = document.getElementById('starSentMsg');
+var transferBtn = document.getElementById('transferBtn');
+var reselectBtn = document.getElementById('reselectBtn');
 
 var role = null;             // 'husband' | 'wife'
 var teamIdx = 0;             // 0-5
-var joined = false;
+var joined = false;          // 已取得座位 owner
+var seatEpoch = 0;           // ownerEpoch，移轉後舊手機寫入被拒
+var seatRevoked = false;     // 座位被移轉/釋放後，不自動搶回，等使用者手動處理
+var listenersStarted = false;
 var currentQid = 0;
 var timerId = null;
 var submitted = false;
-
-// 沒有房間碼：請掃 QR 加入
-if (!ROOM) {
-  roleHint.textContent = '請用手機掃描大螢幕上的 QR Code 加入遊戲';
-  joinBtn.disabled = true;
-}
+var latestQuestion = null;
+var latestReveal = null;
+var starQid = 0;
+var starSent = false;
+var connectionId = null;
+var resumeInFlight = false;
 
 function show(name) {
   Object.keys(screens).forEach(function (k) { screens[k].classList.toggle('active', k === name); });
   window.scrollTo(0, 0);
 }
-function teamName() { return ['第一隊','第二隊','第三隊','第四隊','第五隊','第六隊'][teamIdx]; }
+function teamName(i) { return ['第一隊','第二隊','第三隊','第四隊','第五隊','第六隊'][typeof i === "number" ? i : teamIdx]; }
 function roleName() { return role === 'husband' ? '老公' : '老婆'; }
 function whoText() { return teamName() + ' · ' + roleName(); }
+function seatPath(){ return "rooms/" + ROOM + "/seatOwners/" + teamIdx + "/" + role; }
 
 function pickRole(r) {
   role = r;
@@ -248,33 +311,65 @@ teamSelect.addEventListener('change', function () {
   if (role) roleHint.textContent = '已選擇：' + whoText();
 });
 
-// 加入：寫入 Firebase（啟用隊伍＋在線狀態），開始監聽題目
-joinBtn.addEventListener('click', function () {
-  if (!role || !ROOM) return;
-  teamIdx = Number(teamSelect.value) - 1;
-  joined = true;
-  standbyWho.textContent = whoText();
-  show('standby');
-
-  // 啟用隊伍（永久，斷線也不清除 → 大螢幕玩偶出現）
-  set(ref(db, "rooms/" + ROOM + "/teams/" + teamIdx + "/active"), true).catch(function (e) { console.warn("啟用隊伍失敗", e); });
-  // 在線狀態（斷線自動清除，隊伍本身保留）
-  var presenceRef = ref(db, "rooms/" + ROOM + "/players/" + teamIdx + "/" + role);
-  set(presenceRef, { joinedAt: Date.now() }).catch(function (e) { console.warn("在線狀態寫入失敗", e); });
-  onDisconnect(presenceRef).remove();
-
-  // 監聽題目：只回應自己隊伍的題目，且未過期的
-  onValue(ref(db, "rooms/" + ROOM + "/question"), function (snap) {
-    var q = snap.val();
-    if (!q || !joined) return;
-    if (q.teamIdx !== teamIdx) return;
-    if (!q.qid || q.qid === currentQid) return;
-    if (q.deadline && q.deadline < Date.now()) return;
-    currentQid = q.qid;
-    startQuestion(q);
+// 座位 claim：transaction 原子檢查。空位/釋放墓碑/自己 → 取得；別人持有 → 中止（不靜默覆蓋）
+function claimSeat(manual){
+  return runTransaction(ref(db, seatPath()), function(cur){
+    if (!cur || cur.released) {
+      if (cur && cur.released && !manual) return; // 被主持人釋放後不自動搶回
+      return { clientId: clientId, ownerEpoch: ((cur && cur.ownerEpoch) || 0) + 1, claimedAt: serverNow(), lastSeenAt: serverNow() };
+    }
+    if (cur.clientId === clientId) {
+      cur.lastSeenAt = serverNow();
+      return cur;
+    }
+    return; // abort：同身分已在另一台手機
+  }).then(function(res){
+    var v = res.snapshot.val();
+    if (res.committed && v && v.clientId === clientId) {
+      seatEpoch = v.ownerEpoch || 1;
+      return true;
+    }
+    return false;
   });
+}
+// 寫入前驗證仍是 owner（移轉後舊手機 epoch 不符 → 拒絕）
+function verifyOwner(){
+  return get(ref(db, seatPath())).then(function(snap){
+    var v = snap.val();
+    return !!(v && v.clientId === clientId && (v.ownerEpoch || 1) === seatEpoch);
+  }).catch(function(){ return false; });
+}
+// presence：每條連線一個 connectionId，先登記 onDisconnect 清理再標 online；
+// 斷線只清 presence，seatOwners 保留 → 回來還是原座位
+function registerPresence(){
+  if (!joined || !ROOM) return Promise.resolve();
+  connectionId = "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  var connRef = ref(db, "rooms/" + ROOM + "/presence/" + teamIdx + "/" + role + "/" + connectionId);
+  var legacyRef = ref(db, "rooms/" + ROOM + "/players/" + teamIdx + "/" + role);
+  return onDisconnect(connRef).remove()
+    .then(function(){ return set(connRef, { clientId: clientId, onlineAt: serverNow() }); })
+    .then(function(){
+      onDisconnect(legacyRef).remove();
+      return set(legacyRef, { joinedAt: serverNow(), clientId: clientId });
+    })
+    .catch(function(e){ console.warn("presence 寫入失敗", e); });
+}
+function touchSeat(){
+  runTransaction(ref(db, seatPath()), function(cur){
+    if (cur && cur.clientId === clientId) { cur.lastSeenAt = serverNow(); return cur; }
+    return;
+  }).catch(function(){});
+}
 
-  // 夫妻都答完：提前結束倒數（大螢幕同時直接開獎）
+function startListeners(){
+  if (listenersStarted) return;
+  listenersStarted = true;
+  // 題目：存最新題，依隊伍決定作答/待機（重連後靠這裡恢復狀態）
+  onValue(ref(db, "rooms/" + ROOM + "/question"), function (snap) {
+    latestQuestion = snap.val();
+    handleQuestion();
+  });
+  // 夫妻都答完：提前結束倒數
   onValue(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx), function (snap) {
     var a = snap.val() || {};
     if (!currentQid || (!timerId && !currentNoTimer)) return;
@@ -287,17 +382,186 @@ joinBtn.addEventListener('click', function () {
       show('timeup');
     }
   });
+  // 揭曉廣播：其他隊伍送共鳴星
+  onValue(ref(db, "rooms/" + ROOM + "/reveal"), function (snap) {
+    latestReveal = snap.val();
+    handleReveal();
+  });
+  // 座位監聽：被移轉/釋放 → 立刻停用；移轉給我 → 自動恢復
+  onValue(ref(db, seatPath()), function (snap) {
+    var v = snap.val();
+    if (!v) return;
+    if (v.clientId === clientId && !v.released) {
+      if (!joined) { seatEpoch = v.ownerEpoch || 1; seatRevoked = false; resumeSavedSeat(false); }
+      else if (joined) { seatEpoch = v.ownerEpoch || seatEpoch; }
+      return;
+    }
+    if (joined || seatRevoked) {
+      // 座位已不在我手上
+      var wasJoined = joined;
+      joined = false;
+      seatRevoked = true;
+      stopCountdown();
+      if (wasJoined || screens.conflict.classList.contains('active')) showConflict(v.released);
+    }
+  });
+}
+function showConflict(released){
+  document.getElementById('conflictTitle').textContent = released ? '座位已被主持人釋放' : '此身分已在另一台手機使用';
+  document.getElementById('conflictText').innerHTML = released
+    ? '主持人已釋放這個座位。<br>要重新加入請按「改選隊伍／身分」再加入一次。'
+    : '同一隊同一身分同時只能有一支手機。<br>若這支才是正確的，請主持人在控制台按「移轉身分」。';
+  transferBtn.style.display = released ? 'none' : '';
+  transferBtn.disabled = false;
+  transferBtn.textContent = '請主持人移轉';
+  show('conflict');
+}
+transferBtn.addEventListener('click', function(){
+  // 寫移轉請求，主持人台看到後按移轉；移轉完成座位監聽會自動恢復我
+  set(ref(db, "rooms/" + ROOM + "/transferRequests/" + teamIdx + "/" + role),
+      { clientId: clientId, at: serverNow() })
+    .then(function(){ transferBtn.disabled = true; transferBtn.textContent = '已通知主持人，等待移轉…'; })
+    .catch(function(){ transferBtn.textContent = '通知失敗，請再按一次'; });
+});
+reselectBtn.addEventListener('click', function(){
+  seatRevoked = false;
+  joined = false;
+  show('select');
+});
+
+function enterJoined(){
+  joined = true;
+  seatRevoked = false;
+  saveSeat();
+  standbyWho.textContent = whoText();
+  starWho.textContent = whoText();
+  // 啟用隊伍（永久，斷線也不清除）
+  set(ref(db, "rooms/" + ROOM + "/teams/" + teamIdx + "/active"), true).catch(function(){});
+  startListeners();
+  registerPresence();
+  touchSeat();
+  if (!screens.answer.classList.contains('active') && !screens.star.classList.contains('active')) show('standby');
+  handleQuestion();
+  handleReveal();
+}
+// 自動重聯：初載/重新整理/pageshow/回前景/focus/online/Firebase 重連共用
+function resumeSavedSeat(manual){
+  if (resumeInFlight || !ROOM || !role) return Promise.resolve(false);
+  if (seatRevoked && !manual) return Promise.resolve(false);
+  resumeInFlight = true;
+  startListeners(); // 先掛監聽，移轉給我時座位監聽才能自動恢復
+  return claimSeat(!!manual).then(function(ok){
+    resumeInFlight = false;
+    if (ok) { enterJoined(); return true; }
+    joined = false;
+    seatRevoked = true;
+    showConflict(false);
+    return false;
+  }).catch(function(e){
+    resumeInFlight = false;
+    console.warn("重聯失敗", e);
+    if (connNote) connNote.textContent = '連線不穩，恢復連線後會自動重聯…';
+    return false;
+  });
+}
+joinBtn.addEventListener('click', function () {
+  if (!role || !ROOM) return;
+  teamIdx = Number(teamSelect.value) - 1;
+  seatRevoked = false;
+  standbyWho.textContent = whoText();
+  show('standby');
+  resumeSavedSeat(true);
+});
+
+function handleQuestion(){
+  var q = latestQuestion;
+  if (!joined || !q || !q.qid) return;
+  if (q.teamIdx !== teamIdx) {
+    // 別隊的題：待機（揭曉送星畫面除外，由 handleReveal 管）
+    if (screens.answer.classList.contains('active')) show('standby');
+    return;
+  }
+  if (q.qid === currentQid) return;
+  if (q.deadline && q.deadline < serverNow()) {
+    // 重連回來題目已截止：不重開倒數，顯示時間到等開獎
+    currentQid = q.qid;
+    timeupTitle.textContent = '時間到';
+    show('timeup');
+    return;
+  }
+  currentQid = q.qid;
+  // 重連恢復：若我已送出本題答案，直接顯示已送出，不可重送
+  get(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx + "/" + role)).then(function(snap){
+    var a = snap.val();
+    startQuestion(q);
+    if (a && a.qid === q.qid) {
+      submitted = true;
+      answerInput.value = a.text || '';
+      lockAnswer();
+      sentMsg.textContent = '✓ 已送出，等另一半';
+      sentMsg.classList.add('show');
+    }
+  }).catch(function(){ startQuestion(q); });
+}
+function handleReveal(){
+  var r = latestReveal;
+  if (!joined) return;
+  if (r && r.open && r.qid && r.teamIdx !== teamIdx) {
+    // 其他隊伍：送共鳴星畫面（每隊每題 1 顆，先送鎖定）
+    starQid = r.qid;
+    starWho.textContent = whoText();
+    document.getElementById('starSub').innerHTML =
+      '看了大螢幕上' + teamName(r.teamIdx) + '的答案<br>若有共鳴，送一顆星給他們';
+    starBtn.disabled = true;
+    starSentMsg.classList.remove('show');
+    show('star');
+    // 查本隊是否已送（夫妻任一支先送、重連恢復都靠這個）
+    var starRef = ref(db, "rooms/" + ROOM + "/stars/" + r.qid + "/" + teamIdx);
+    off(starRef);
+    onValue(starRef, function(snap){
+      if (starQid !== r.qid) return;
+      starSent = !!snap.val();
+      starBtn.disabled = starSent;
+      starBtn.textContent = starSent ? '⭐ 已送出共鳴星' : '⭐ 送共鳴星';
+      starSentMsg.classList.toggle('show', starSent);
+    });
+  } else if (screens.star.classList.contains('active')) {
+    show('standby');
+  }
+}
+starBtn.addEventListener('click', function(){
+  if (!joined || !starQid || starSent) return;
+  var r = latestReveal;
+  if (!r || !r.open || r.qid !== starQid) return;
+  starBtn.disabled = true;
+  verifyOwner().then(function(ok){
+    if (!ok) { showConflict(false); return null; }
+    // transaction 去重：本隊本題已有星就不覆寫
+    return runTransaction(ref(db, "rooms/" + ROOM + "/stars/" + starQid + "/" + teamIdx), function(cur){
+      if (cur) return;
+      return { toTeam: r.teamIdx, byRole: role, clientId: clientId, at: serverNow() };
+    });
+  }).then(function(res){
+    if (!res) return;
+    starSent = true;
+    starBtn.textContent = '⭐ 已送出共鳴星';
+    starSentMsg.classList.add('show');
+  }).catch(function(e){
+    console.warn("送星失敗", e);
+    starBtn.disabled = false;
+    starBtn.textContent = '⭐ 再按一次送星';
+  });
 });
 
 function startCountdown(deadline) {
   stopCountdown();
-  if (!deadline) { // 無讀秒題：不倒數、不鎖定，等兩人都送出或主持人判定
+  if (!deadline) {
     countdownEl.textContent = '∞';
     countdownEl.classList.remove('low');
     return;
   }
   function tick() {
-    var remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    var remaining = Math.max(0, Math.ceil((deadline - serverNow()) / 1000));
     countdownEl.textContent = remaining;
     countdownEl.classList.toggle('low', remaining <= 10 && remaining > 0);
     if (remaining <= 0) {
@@ -312,19 +576,17 @@ function startCountdown(deadline) {
   timerId = setInterval(tick, 250);
 }
 function stopCountdown() { if (timerId) { clearInterval(timerId); timerId = null; } }
-
 function lockAnswer() {
   answerInput.disabled = true;
   submitBtn.disabled = true;
 }
-
 function startQuestion(q) {
   questionText.textContent = q.text;
   answerWho.textContent = whoText();
   answerInput.value = '';
   answerInput.disabled = false;
   submitBtn.disabled = false;
-  sentMsg.textContent = '✓ 已送出，等另一半'; // D16：新題目來了，把上次的錯誤提示清掉
+  sentMsg.textContent = '✓ 已送出，等另一半';
   sentMsg.classList.remove('show');
   submitted = false;
   currentNoTimer = !!q.noTimer || !q.deadline;
@@ -332,40 +594,71 @@ function startQuestion(q) {
   answerInput.focus();
   startCountdown(q.deadline);
 }
-
 submitBtn.addEventListener('click', function () {
-  if (submitted) return;
+  if (submitted || !joined) return;
+  if (!ROOM || !currentQid) {
+    sentMsg.textContent = '⚠️ 還沒收到題目，請等主持人開始作答後再送出';
+    sentMsg.classList.add('show');
+    return;
+  }
   submitted = true;
   lockAnswer();
-  // 答案寫入 Firebase（大螢幕開獎時讀取）；寫入成功才顯示「已送出」，
-  // 失敗時顯示錯誤並解鎖重送（D16：避免手機以為送出、主機卻沒收到）
-  if (ROOM && currentQid) {
-    set(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx + "/" + role), {
-      text: answerInput.value.trim(),
-      qid: currentQid,
-      at: Date.now()
-    }).then(function () {
-      sentMsg.classList.add('show');
-    }).catch(function (e) {
-      console.warn("答案送出失敗", e);
-      submitted = false;
-      answerInput.disabled = false;
-      submitBtn.disabled = false;
-      sentMsg.textContent = '⚠️ 送出失敗，請檢查網路後再按一次送出';
-      sentMsg.classList.add('show');
+  verifyOwner().then(function(ok){
+    if (!ok) { showConflict(false); return null; }
+    // transaction 去重：本題已送出就不覆寫（重連重送也不重複）
+    return runTransaction(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx + "/" + role), function(cur){
+      if (cur && cur.qid === currentQid) return;
+      return { text: answerInput.value.trim(), qid: currentQid, at: serverNow(), clientId: clientId, ownerEpoch: seatEpoch };
     });
-  } else {
+  }).then(function(res){
+    if (!res) return;
+    sentMsg.textContent = '✓ 已送出，等另一半';
+    sentMsg.classList.add('show');
+  }).catch(function (e) {
+    console.warn("答案送出失敗", e);
     submitted = false;
     answerInput.disabled = false;
     submitBtn.disabled = false;
-    sentMsg.textContent = '⚠️ 還沒收到題目，請等主持人開始作答後再送出';
+    sentMsg.textContent = '⚠️ 送出失敗，請檢查網路後再按一次送出';
     sentMsg.classList.add('show');
-  }
+  });
 });
-
 backBtn.addEventListener('click', function () {
   standbyWho.textContent = whoText();
   show('standby');
+});
+
+// ---------- 啟動：有存檔身份就自動重聯（同房間），不用重掃 QR ----------
+var saved = loadSavedSeat();
+if (saved && (!ROOM || ROOM === saved.roomId)) {
+  ROOM = saved.roomId;
+  teamIdx = saved.teamId;
+  teamSelect.value = String(teamIdx + 1);
+  pickRole(saved.role);
+  standbyWho.textContent = whoText();
+  show('standby');
+  if (connNote) connNote.textContent = '正在自動回到' + whoText() + '…';
+  resumeSavedSeat(false).then(function(ok){
+    if (ok && connNote) connNote.textContent = '';
+  });
+} else if (!ROOM) {
+  roleHint.textContent = '請用手機掃描大螢幕上的 QR Code 加入遊戲';
+  joinBtn.disabled = true;
+}
+// 重聯觸發點：回前景、pageshow、focus、online、Firebase 連線恢復
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible' && role && ROOM) resumeSavedSeat(false);
+});
+window.addEventListener('pageshow', function(){ if (role && ROOM) resumeSavedSeat(false); });
+window.addEventListener('focus', function(){ if (role && ROOM) resumeSavedSeat(false); });
+window.addEventListener('online', function(){ if (role && ROOM) resumeSavedSeat(false); });
+onValue(ref(db, ".info/connected"), function(snap){
+  if (snap.val() === true) {
+    if (connNote) connNote.textContent = '';
+    if (role && ROOM) resumeSavedSeat(false).then(function(ok){ if (ok) registerPresence(); });
+  } else if (connNote && joined) {
+    connNote.textContent = '連線中斷，恢復後會自動重聯回原座位…';
+  }
 });
 </script>
 </body>

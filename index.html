@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>💕 夫妻人生旅程</title>
 
-    <link rel="stylesheet" href="style.css?v=61">
+    <link rel="stylesheet" href="style.css?v=62">
     <link rel="stylesheet" href="responsive.css?v=1">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -188,6 +188,7 @@
     <span class="teamScore" id="teamScore0">
         0
     </span>
+<span class="teamStars" id="teamStars0" title="共鳴星">⭐0</span>
 
 </div>
 
@@ -200,6 +201,7 @@ id="team1"
 type="text"
 value="第二隊">
 <span class="teamScore" id="teamScore1">0</span>
+<span class="teamStars" id="teamStars1" title="共鳴星">⭐0</span>
 
 </div>
 
@@ -212,6 +214,7 @@ id="team2"
 type="text"
 value="第三隊">
 <span class="teamScore" id="teamScore2">0</span>
+<span class="teamStars" id="teamStars2" title="共鳴星">⭐0</span>
 
 </div>
 
@@ -224,6 +227,7 @@ id="team3"
 type="text"
 value="第四隊">
 <span class="teamScore" id="teamScore3">0</span>
+<span class="teamStars" id="teamStars3" title="共鳴星">⭐0</span>
 
 </div>
 
@@ -236,6 +240,7 @@ id="team4"
 type="text"
 value="第五隊">
 <span class="teamScore" id="teamScore4">0</span>
+<span class="teamStars" id="teamStars4" title="共鳴星">⭐0</span>
 
 </div>
 
@@ -248,6 +253,7 @@ id="team5"
 type="text"
 value="第六隊">
 <span class="teamScore" id="teamScore5">0</span>
+<span class="teamStars" id="teamStars5" title="共鳴星">⭐0</span>
 
 </div>
 <button type="button" id="musicBtn" style="display:none">🎵 播放音樂</button>
@@ -523,6 +529,7 @@ value="第六隊">
     <div id="winnerName"></div>
 
     <div id="winnerScore"></div>
+    <div id="winnerStars"></div>
 
     <button type="button" id="closeWinner">
         關閉
@@ -542,6 +549,7 @@ value="第六隊">
             <div class="reveal-answer" id="revealWife"></div>
         </div>
     </div>
+    <div id="revealStars"></div>
     <button type="button" id="revealScoreBtn">💕 計分</button>
     <button type="button" id="revealSkipBtn">⏭ 跳過計分／直接下一隊</button>
 </div>
@@ -665,6 +673,8 @@ value="第六隊">
             <li>✝️ <b>遇見神（金色格）</b>：回答一道開放問題，分享彼此的心意。</li>
             <li>🌑 <b>婚姻試煉（黑色格）</b>：兩人合作完成一個小挑戰。</li>
             <li>🔄 <b>重複事件格</b>：已經觸發過的事件格再踩到，多走一格。</li>
+            <li>⭐ <b>共鳴星</b>：開獎後，其他隊伍看了答案有共鳴，就在手機點 ⭐ 送星給這對夫妻；結算另頒「最有共鳴夫妻」。</li>
+            <li>📱 <b>斷線重聯</b>：手機斷線或鎖屏後回到作答頁，會自動回到原隊伍原身分，不用重掃 QR。</li>
         </ul>
         <button type="button" id="howToCloseBtn" class="startBtn primary">知道了</button>
     </div>
@@ -687,6 +697,6 @@ value="第六隊">
     setTimeout(function () { if (!window.__cbgtReady) show(); }, 6000);
 })();
 </script>
-<script type="module" src="script.js?v=78"></script>
+<script type="module" src="script.js?v=79"></script>
 </body>
 </html>

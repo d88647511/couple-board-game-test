@@ -1,5 +1,5 @@
 import { initializeApp } from "./vendor/firebase-app.js";
-import { getDatabase, ref, set, onValue, remove } from "./vendor/firebase-database.js"; // D14: remove 用於新遊戲／返回大廳清 Firebase 舊房間
+import { getDatabase, ref, set, onValue, remove, runTransaction } from "./vendor/firebase-database.js"; // D14: remove 用於新遊戲／返回大廳清 Firebase 舊房間
 const firebaseConfig = {
   apiKey: "AIzaSyBg-YvvfUNvJNDYlzyd2bA0MuWXotvz5sg",
   authDomain: "couple-board-game.firebaseapp.com",
@@ -578,6 +578,7 @@ const teams = [
 name:"第一隊",
 position:0,
 score:0,
+stars:0,
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -587,6 +588,7 @@ journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[
 name:"第二隊",
 position:0,
 score:0,
+stars:0,
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -596,6 +598,7 @@ journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[
 name:"第三隊",
 position:0,
 score:0,
+stars:0,
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -605,6 +608,7 @@ journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[
 name:"第四隊",
 position:0,
 score:0,
+stars:0,
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -614,6 +618,7 @@ journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[
 name:"第五隊",
 position:0,
 score:0,
+stars:0,
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -623,6 +628,7 @@ journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[
 name:"第六隊",
 position:0,
 score:0,
+stars:0,
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -653,6 +659,9 @@ let currentDeadline = 0;
 // 沒有待答題目時「開始作答」不推題目、不跑倒數
 let pendingQuestion = null;
 let answersCache = {};
+// 共鳴星（2026-12-19 Peng）：揭曉後其他隊伍送星給當回合夫妻；starsCache 為 Firebase 原始資料
+let starsCache = {};
+let revealPublishedQid = 0; // 已廣播開啟送星窗的 qid，避免 showReveal 重畫時重複寫入
 // 2026-12-18 Peng：遇見神／婚姻試煉不讀秒。遇見神無限作答到兩人都送出；
 // 婚姻試煉等主控判定成功（日出）／失敗（修復關係）。一般題維持 20 秒。
 let noTimerWaiting = false;
@@ -666,6 +675,7 @@ function pendingKind(){
 }
 // 停掉作答等待（倒數或無讀秒）並關閉相關浮層；判定／關閉／計分共用
 function stopAnswerWait(){
+    closeRevealStarWindow(); // 計分／關閉／跳過／領受祝福都結束本題送星窗
     noTimerWaiting = false;
     if(typeof countdownTimer !== "undefined" && countdownTimer){ clearInterval(countdownTimer); countdownTimer = null; }
     try{ heartSound.pause(); heartSound.currentTime = 0; }catch(_){}
@@ -1571,6 +1581,7 @@ function pushQuestionToFirebase(){
     if(!ROOM_CODE) return;
     const text=(overlayQuestion.textContent||"").trim();
     if(!text) return;
+    closeRevealStarWindow(); // 新題開始，上一題送星窗關閉
     const qid=Date.now();
     currentQid=qid;
     questionPushedAt=Date.now(); // D16：記下推送時間，供開獎寬鬆比對
@@ -1586,6 +1597,7 @@ function pushQuestionToFirebase(){
         kind:kind,
         qid:qid
     }).catch((e)=>{ console.warn("題目推送失敗",e); });
+    set(ref(db,"rooms/"+ROOM_CODE+"/gameState"),{phase:"answering",roundId:qid,currentTeamId:currentTeam,startedAt:serverNow(),deadlineAt:deadline,kind:kind}).catch(()=>{});
     saveGame(); // D13：出題當下就存（含 currentQid／currentDeadline／pendingQuestion），重整才有得恢復
 }
 
@@ -1691,6 +1703,66 @@ function _answersForCurrent(){
     return {hus,wife};
 }
 
+// -------------------------------
+// 共鳴星（2026-12-19 Peng 定義）：不是快選投票。
+// 主夫妻答案揭曉後，其他等待隊伍看了答案，在手機點 ⭐ 送星給當回合夫妻。
+// 每隊每題最多 1 顆（stars/{qid}/{fromTeam} 去重）、不送不扣分、不顯示誰沒送、
+// 星星累積在收到隊伍名下、不換主比分；結算另頒「最有共鳴夫妻」。
+// -------------------------------
+function renderStars(){
+    teams.forEach((team,index)=>{
+        const el=document.getElementById("teamStars"+index);
+        if(el) el.textContent="⭐"+(team.stars||0);
+    });
+}
+function currentRevealStarCount(){
+    const byFrom=(starsCache&&currentQid)?starsCache[currentQid]:null;
+    if(!byFrom||typeof byFrom!=="object") return 0;
+    let n=0;
+    for(const from of Object.keys(byFrom)){
+        const e=byFrom[from];
+        if(e&&e.toTeam===currentTeam&&Number(from)!==currentTeam) n++;
+    }
+    return n;
+}
+function updateRevealStars(){
+    const el=document.getElementById("revealStars");
+    if(!el) return;
+    const n=currentRevealStarCount();
+    el.textContent=n>0?("⭐".repeat(Math.min(n,5))+" "+n+" 顆共鳴星"):"等待其他夫妻送上共鳴星…";
+}
+function publishRevealStarWindow(){
+    if(!ROOM_CODE||!currentQid||revealPublishedQid===currentQid) return;
+    revealPublishedQid=currentQid;
+    set(ref(db,"rooms/"+ROOM_CODE+"/reveal"),{qid:currentQid,teamIdx:currentTeam,open:true,at:serverNow()}).catch((e)=>{ console.warn("送星窗廣播失敗",e); });
+    set(ref(db,"rooms/"+ROOM_CODE+"/gameState"),{phase:"reveal",roundId:currentQid,currentTeamId:currentTeam,startedAt:serverNow(),deadlineAt:0,kind:pendingKind()}).catch(()=>{});
+}
+function closeRevealStarWindow(){
+    if(!ROOM_CODE||!revealPublishedQid) return;
+    const qid=revealPublishedQid;
+    revealPublishedQid=0;
+    set(ref(db,"rooms/"+ROOM_CODE+"/reveal"),{qid:qid,teamIdx:currentTeam,open:false,at:serverNow()}).catch(()=>{});
+}
+// Firebase stars 為星星總數的唯一真相來源：重整／重連後由此重算，不靠本地累加
+function recomputeStarsFromCache(){
+    const totals=[0,0,0,0,0,0];
+    if(starsCache&&typeof starsCache==="object"){
+        for(const qid of Object.keys(starsCache)){
+            const byFrom=starsCache[qid];
+            if(!byFrom||typeof byFrom!=="object") continue;
+            for(const from of Object.keys(byFrom)){
+                const e=byFrom[from];
+                if(e&&Number.isInteger(e.toTeam)&&e.toTeam>=0&&e.toTeam<6&&Number(from)!==e.toTeam) totals[e.toTeam]++;
+            }
+        }
+    }
+    let changed=false;
+    teams.forEach((team,i)=>{ if(team.stars!==totals[i]){ team.stars=totals[i]; changed=true; } });
+    renderStars();
+    updateRevealStars();
+    if(changed) saveGame();
+}
+
 // 開獎：把雙方答案顯示在開獎畫面（未作答顯示空白）
 function showReveal(){
     noTimerWaiting=false;
@@ -1712,6 +1784,8 @@ function showReveal(){
     // 一般題維持「計分」回題目頁選 +1/+2
     const _rsBtn=document.getElementById("revealScoreBtn");
     if(_rsBtn) _rsBtn.textContent = pendingKind()==="god" ? "✝️ 領受祝福" : "💕 計分";
+    publishRevealStarWindow(); // 揭曉＝開啟送星窗（一般題與遇見神；試煉不走 showReveal）
+    updateRevealStars();
     overlay.classList.add("show");
     // 長答案自動縮字，確保完整顯示在框內、不裁切不出捲軸
     [husEl,wifeEl].forEach(el=>{
@@ -1777,13 +1851,14 @@ function _defaultJourney(){
 function _sanitizeTeam(t, idx){
     // D4：單隊損壞只修該隊，不丟整份存檔
     const dflt = { name: ["第一隊","第二隊","第三隊","第四隊","第五隊","第六隊"][idx],
-        position: 0, score: 0, entered: false, skipNext: false, journey: _defaultJourney() };
+        position: 0, score: 0, stars: 0, entered: false, skipNext: false, journey: _defaultJourney() };
     if(!t || typeof t !== "object") return dflt;
     const j = (t.journey && typeof t.journey === "object") ? t.journey : {};
     return {
         name: (typeof t.name === "string" && t.name) ? t.name : dflt.name,
         position: _clampInt(t.position, 0, 30, 0), // D4：position 夾到 0–30，99 這類壞值不再讓 placePieces 拋錯
         score: (typeof t.score === "number" && Number.isFinite(t.score)) ? Math.trunc(t.score) : 0,
+        stars: _clampInt(t.stars, 0, 999, 0), // 共鳴星（舊存檔無此欄位→0）
         entered: !!t.entered,
         skipNext: !!t.skipNext, // 隨機事件跳過旗標（存檔要保存）
         journey: {
@@ -1926,6 +2001,7 @@ function restoreGame(){
         if(!teams[i] || !t) return;
         teams[i].position = t.position|0;
         teams[i].score = t.score|0;
+        teams[i].stars = t.stars|0;
         if(typeof t.name === "string" && t.name) {
             teams[i].name = t.name;
             // 隊名輸入框也要同步寫回，否則下次擲骰 updateNames() 會用輸入框的舊名字蓋掉
@@ -1962,6 +2038,7 @@ function restoreGame(){
         const s2 = document.getElementById("teamScore" + index);
         if(s2) s2.textContent = team.score;
     });
+    renderStars();
     // D13：答題中途重整——若 deadline 未過期，從剩餘秒數恢復倒數；已過期則提示中斷
     if(!gameOver && data.pendingQuestion && (data.pendingQuestion.startsWith("🌑") || (data.currentQid && (data.currentDeadline || data.pendingQuestion.startsWith("✝️"))))){
         const remainMs = data.currentDeadline - serverNow();
@@ -3604,6 +3681,15 @@ function showWinner(){
 
     winnerScore.textContent=
     "總分："+maxScore+" 分";
+    // 共鳴星頒獎（不影響主冠軍）：星星最多隊，同分並列；全場 0 顆就不頒
+    const _ws=document.getElementById("winnerStars");
+    if(_ws){
+        let maxStars=0;
+        teams.forEach((team,index)=>{ if(teamActive[index]&&(team.stars||0)>maxStars) maxStars=team.stars||0; });
+        _ws.textContent=maxStars>0
+            ? "⭐ 最有共鳴夫妻："+teams.filter((team,index)=>teamActive[index]&&(team.stars||0)===maxStars).map(t=>t.name).join("、")+"（"+maxStars+" 顆）"
+            : "";
+    }
     bgm.pause();
 winnerSound.pause();
 winnerSound.currentTime = 0;
@@ -3660,6 +3746,7 @@ setDiceFace(state.dice);
    state.teams.forEach((team,index)=>{
         teams[index].position = team.position;
         teams[index].score = team.score;
+        teams[index].stars = team.stars|0;
         teams[index].name = team.name;
         teams[index].entered = team.entered;
         teams[index].skipNext = !!team.skipNext; // 隨機事件跳過旗標一併還原
@@ -3692,6 +3779,7 @@ setDiceFace(state.dice);
 
     });
 
+    renderStars();
     // 關閉所有視窗
     questionOverlay.classList.remove("show");
     overlay.classList.remove("show");
@@ -3742,6 +3830,8 @@ closeWinner.onclick=()=>{
     }
     if (roomCodeEl) roomCodeEl.textContent = "房間碼：" + roomCode;
     ROOM_CODE = roomCode;
+    // 主持人台靠這個知道目前房間（連線狀態／移轉身份用）；主畫面是唯一寫入者
+    set(ref(db, "host/currentRoom"), roomCode).catch(()=>{});
 
     // 掃碼加入：監聽哪幾隊有人加入，自動啟用該隊（玩偶出現在 START 等待區）
     // teams/{i}/active 由 answer.html 在玩家加入時寫入 true，斷線也不清除
@@ -3765,10 +3855,16 @@ closeWinner.onclick=()=>{
         }
     });
 
+    // 共鳴星同步：stars/{qid}/{fromTeam} 變動就重算各隊總星數、更新揭曉畫面計數
+    onValue(ref(db, "rooms/" + ROOM_CODE + "/stars"), (snap) => {
+        starsCache = snap.val() || {};
+        recomputeStarsFromCache();
+    });
+
     // 作答頁網址（同目錄 answer.html，帶房間碼）
     var answerUrl = new URL("answer.html", location.href);
     answerUrl.searchParams.set("room", roomCode);
-    answerUrl.searchParams.set("v", "73"); // 手機端 answer.html 改版防快取
+    answerUrl.searchParams.set("v", "79"); // 手機端 answer.html 改版防快取
 
     // 產生 QR Code（容錯等級 H，中央愛心遮住也不影響掃描）
     if (typeof QRCode !== "undefined") {

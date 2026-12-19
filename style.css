@@ -3986,3 +3986,8 @@ box-shadow:0 0 12px rgba(255,215,110,.5),0 4px 10px rgba(0,0,0,.3);
 #repairLeadOverlay.disperse .rl-cloud-r{transform:translateX(70%);opacity:0}
 #repairLeadOverlay.disperse .rl-text{opacity:0}
 #repairLeadOverlay.disperse{background:radial-gradient(circle at 50% 45%,rgba(255,220,150,.35),#05070f 70%)}
+
+/* 共鳴星（2026-12-19）：隊伍欄星數、揭曉本題星數、結算頒獎 */
+.teamStars{width:44px;text-align:center;font-size:15px;font-weight:900;color:#f59e0b;flex-shrink:0}
+#revealStars{margin-top:clamp(10px,1.8vh,18px);font-size:clamp(22px,2vw,32px);font-weight:900;color:#f59e0b;min-height:1.4em;text-align:center}
+#winnerStars{margin-top:14px;font-size:clamp(24px,2.6vw,40px);font-weight:900;color:#ffe9a8;text-align:center}
