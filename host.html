@@ -113,6 +113,18 @@ h1{
 </div>
 
 <div id="seatPanel">
+  <h2>🌐 全領域事件</h2>
+  <div id="globalStatus" style="text-align:center;font-size:14px;color:#c9cdea;margin-bottom:10px">尚未觸發</div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+    <button id="globalStartBtn" style="border:none;border-radius:12px;padding:14px 4px;font-size:15px;font-weight:800;background:linear-gradient(135deg,#6366f1,#4338ca);color:#fff;cursor:pointer">▶ 立即開始</button>
+    <button id="globalBonusBtn" style="border:none;border-radius:12px;padding:14px 4px;font-size:15px;font-weight:800;background:linear-gradient(135deg,#ffb300,#fb8c00);color:#fff;cursor:pointer">⏱ 補時 +15 秒</button>
+    <button id="globalCancelBtn" style="border:none;border-radius:12px;padding:14px 4px;font-size:15px;font-weight:800;background:linear-gradient(135deg,#546e7a,#37474f);color:#fff;cursor:pointer">✖ 取消事件</button>
+  </div>
+  <div id="lastScore" style="text-align:center;font-size:16px;font-weight:800;color:#ffe082;margin-top:12px"></div>
+  <div id="backpackList" style="margin-top:12px"></div>
+</div>
+
+<div id="seatPanel">
   <h2>📱 連線狀態</h2>
   <div id="seatRoom">等待主畫面房間…</div>
   <div id="seatList"></div>
@@ -172,6 +184,11 @@ document.getElementById("trialFailBtn").onclick = () => sendCommand("trialFail")
 document.getElementById("repairBtn").onclick = () => sendCommand("repair");
 document.getElementById("scoreBtn").onclick = () => sendCommand("score");
 document.getElementById("trialSuccessBtn").onclick = () => sendCommand("trialSuccess");
+document.getElementById("globalStartBtn").onclick = () => sendCommand("globalStart");
+document.getElementById("globalBonusBtn").onclick = () => sendCommand("globalBonus");
+document.getElementById("globalCancelBtn").onclick = () => {
+  if(confirm("取消本次全領域事件？不加不扣，回到棋盤換下一隊。")) sendCommand("globalCancel");
+};
 
 // ---------- 連線狀態面板（2026-12-19）：seatOwners 與 presence 分離 ----------
 // 房間碼：?room= 優先，否則跟主畫面寫的 host/currentRoom
@@ -220,6 +237,46 @@ function renderSeats(room){
     }
   }
   list.innerHTML = html || '<div class="seat-row"><span class="seat-status">尚無手機加入</span></div>';
+  // 全領域狀態＋背包查看（只讀）
+  const g = room.globalEvent;
+  const gs = document.getElementById("globalStatus");
+  if(gs){
+    if(!g) gs.textContent = "尚未觸發";
+    else if(g.phase==="prep") gs.textContent = "準備中（15秒）・" + TEAM_NAMES[g.triggerTeam] + " 觸發・八人在線可按立即開始";
+    else if(g.phase==="question"){
+      const ga = (room.globalAnswers && room.globalAnswers[g.id] && room.globalAnswers[g.id][g.qIndex]) || {};
+      const prog = [0,1,2,3,4,5].filter(i=>teams[i]&&teams[i].active)
+        .map(i=>TEAM_NAMES[i]+" "+((ga[i]&&ga[i].husband!==undefined?1:0)+(ga[i]&&ga[i].wife!==undefined?1:0))+"/2").join("　");
+      gs.textContent = "第 " + (g.qIndex+1) + " / 5 題・" + prog + (g.bonusUsed?"・已補時":"");
+    }
+    else if(g.phase==="result") gs.textContent = "結算中…";
+    else gs.textContent = "已結束";
+  }
+  const ls = room.lastScore;
+  const lsEl = document.getElementById("lastScore");
+  if(lsEl){
+    lsEl.textContent = ls
+      ? ("最近給分：" + TEAM_NAMES[ls.teamIdx] + " 主持+" + ls.host + (ls.bonus ? "・道具+1" : "") + "・合計+" + ls.total)
+      : "";
+  }
+  const bpList = document.getElementById("backpackList");
+  if(bpList){
+    const bp = room.backpack || {};
+    const ITEM_NAMES = {cap:"✨ 得分加一", time:"⏰ 加時"};
+    let bh = '<h2 style="font-size:16px;text-align:center;margin-bottom:6px">🎒 各隊背包</h2>';
+    let any=false;
+    for(let ti=0; ti<6; ti++){
+      const items = (bp[ti] && Array.isArray(bp[ti].items)) ? bp[ti].items : [];
+      if(!(teams[ti]&&teams[ti].active) && items.length===0) continue;
+      any=true;
+      bh += '<div class="seat-row"><span class="seat-who">' + TEAM_NAMES[ti] + '</span><span class="seat-status">'
+        + items.length + '/3'
+        + (items.length ? "・" + items.map(it=>ITEM_NAMES[it.type]+(it.status==="armed"?"（已啟用）":"")).join("、") : "・空")
+        + (bp[ti]&&bp[ti].pendingArm ? "・⏳ 等待伴侶同意" : "")
+        + '</span></div>';
+    }
+    bpList.innerHTML = any ? bh : "";
+  }
   list.querySelectorAll("[data-transfer]").forEach(btn=>{
     btn.onclick = ()=>{
       const [ti, role] = btn.dataset.transfer.split(":");

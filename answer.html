@@ -119,10 +119,55 @@
   .star-btn:active { transform:scale(.98); }
   .star-btn:disabled { opacity:.55; box-shadow:none; cursor:default; }
   .conn-note { text-align:center; color:#c25a7e; font-size:14px; font-weight:700; margin-top:12px; min-height:20px; }
+  /* 背包（2026-12-19） */
+  #topBar{position:fixed;top:0;left:0;right:0;z-index:40;display:none;justify-content:center;padding:10px 14px calc(6px + env(safe-area-inset-top));pointer-events:none}
+  #topBar.show{display:flex}
+  #backpackBtn{pointer-events:auto;border:2px solid #f9a8d4;background:#fff;color:#c25a7e;font-size:18px;font-weight:800;border-radius:999px;padding:10px 22px;box-shadow:0 6px 18px rgba(244,114,182,.3);cursor:pointer}
+  #backpackBtn.armed{border-color:#fbbf24;color:#92400e;background:#fffbeb}
+  #bpDrawer{position:fixed;inset:0;z-index:50;display:none;background:rgba(91,58,68,.45)}
+  #bpDrawer.show{display:block}
+  .bp-sheet{position:absolute;left:0;right:0;bottom:0;max-height:78dvh;overflow:auto;background:#fff7f9;border-radius:26px 26px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom))}
+  .bp-head{display:flex;justify-content:space-between;align-items:center;font-size:22px;font-weight:900;color:#7c3f4d;margin-bottom:14px}
+  .bp-close{border:none;background:#ffe4ec;color:#c25a7e;width:40px;height:40px;border-radius:50%;font-size:19px;font-weight:800;cursor:pointer}
+  .bp-card{background:#fff;border:2px solid #fbcfe8;border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:0 4px 14px rgba(244,114,182,.14)}
+  .bp-card.armed{border-color:#fbbf24;background:#fffbeb}
+  .bp-name{font-size:21px;font-weight:900;color:#5b3a44}
+  .bp-desc{color:#a97b86;font-size:15px;margin:6px 0 12px;line-height:1.5}
+  .bp-status{font-size:14px;font-weight:800;color:#b45309;margin-bottom:10px}
+  .bp-btn{width:100%;border:none;border-radius:999px;padding:15px 0;font-size:18px;font-weight:800;color:#fff;background:linear-gradient(160deg,#f9a8d4,#ec4899);cursor:pointer}
+  .bp-btn:disabled{opacity:.45}
+  .bp-btn.cancel{background:#fff;color:#b45309;border:2px solid #fbbf24}
+  .bp-empty{text-align:center;color:#a97b86;font-size:17px;padding:26px 0;line-height:1.7}
+  /* 雙人確認浮層/取得小卡/滿包 */
+  .bp-modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(91,58,68,.5);padding:22px}
+  .bp-modal.show{display:flex}
+  .bp-modal-card{background:#fff;border-radius:26px;padding:28px 24px;width:100%;max-width:420px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+  .bp-modal-card h2{font-size:25px;color:#7c3f4d;margin-bottom:12px;line-height:1.4}
+  .bp-modal-card p{color:#a97b86;font-size:17px;line-height:1.65;margin-bottom:18px;white-space:pre-line}
+  .bp-modal-btns{display:flex;gap:12px}
+  .bp-modal-btns button{flex:1;border:none;border-radius:999px;padding:17px 0;font-size:19px;font-weight:800;cursor:pointer}
+  .bp-yes{background:linear-gradient(160deg,#f9a8d4,#ec4899);color:#fff}
+  .bp-no{background:#ffe4ec;color:#c25a7e}
+  /* 全領域手機畫面 */
+  .global-q{font-size:25px;font-weight:900;line-height:1.5;text-align:center;margin:16px 2px 20px;color:#5b3a44}
+  .global-opt-btn{width:100%;min-height:72px;border:3px solid #c7d2fe;background:#fff;border-radius:20px;
+    font-size:21px;font-weight:800;color:#3730a3;padding:16px;margin-bottom:14px;cursor:pointer;text-align:left}
+  .global-opt-btn:active{transform:scale(.98)}
+  .global-opt-btn.picked{border-color:#6366f1;background:#eef2ff}
+  .global-opt-btn:disabled{opacity:.75}
+  .global-head{text-align:center;font-size:19px;font-weight:900;color:#4338ca;margin-top:14px}
+  .global-count{width:110px;height:110px;margin:18px auto 4px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#c7d2fe,#6366f1 72%);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:900;
+    box-shadow:0 10px 26px rgba(99,102,241,.4)}
+  .global-result-row{display:flex;justify-content:space-between;background:#fff;border-radius:16px;padding:15px 18px;margin-bottom:10px;font-size:19px;font-weight:800}
+  .global-result-row.win{border:3px solid #fbbf24;background:#fffbeb}
 </style>
 </head>
 <body>
 <div class="bg-hearts" aria-hidden="true"><span>♥</span><span>♥</span><span>♥</span><span>♥</span><span>♥</span><span>♥</span></div>
+
+<div id="topBar"><button type="button" id="backpackBtn">🎒 背包 0/3</button></div>
 
 <div class="phone">
 
@@ -198,7 +243,51 @@
     <button class="primary-btn ghost" id="reselectBtn" type="button">改選隊伍／身分</button>
   </section>
 
+  <!-- 7. 全領域事件 -->
+  <section id="screen-global" class="screen">
+    <div class="who" id="globalWho">第一隊 · 老公</div>
+    <div class="global-head" id="globalHead">🌐 全領域事件</div>
+    <div class="global-count" id="globalCount">15</div>
+    <div class="global-q" id="globalQ">準備中…</div>
+    <div id="globalOpts"></div>
+    <div class="sent-msg" id="globalSent">✓ 答案已鎖定，等本題結束</div>
+    <div id="globalResults"></div>
+    <p class="standby-note">夫妻各自選，答案不會互相顯示</p>
+  </section>
+
 </div>
+
+<!-- 背包抽屜 -->
+<div id="bpDrawer"><div class="bp-sheet">
+  <div class="bp-head"><span id="bpTitle">🎒 隊伍背包</span><button type="button" class="bp-close" id="bpClose">✕</button></div>
+  <div id="bpList"></div>
+  <p class="hint">用卡需要夫妻同時點確認，啟用後輪到時機自動觸發</p>
+</div></div>
+
+<!-- 雙人確認 -->
+<div class="bp-modal" id="bpConfirmModal"><div class="bp-modal-card">
+  <h2 id="bpConfirmTitle">伴侶想啟用道具</h2>
+  <p id="bpConfirmText"></p>
+  <div class="bp-modal-btns">
+    <button type="button" class="bp-no" id="bpConfirmNo">不同意</button>
+    <button type="button" class="bp-yes" id="bpConfirmYes">同意啟用</button>
+  </div>
+</div></div>
+
+<!-- 拿到道具 -->
+<div class="bp-modal" id="bpGainModal"><div class="bp-modal-card">
+  <h2 id="bpGainTitle">🎒 拿到道具</h2>
+  <p id="bpGainText"></p>
+  <div class="bp-modal-btns"><button type="button" class="bp-yes" id="bpGainOk">放進背包</button></div>
+</div></div>
+
+<!-- 背包滿選替換 -->
+<div class="bp-modal" id="bpFullModal"><div class="bp-modal-card">
+  <h2>背包滿了，選一件替換</h2>
+  <p id="bpFullText"></p>
+  <div id="bpFullList"></div>
+  <div class="bp-modal-btns"><button type="button" class="bp-no" id="bpFullAbandon">放棄新道具</button></div>
+</div></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
@@ -248,6 +337,7 @@ var screens = {
   answer: document.getElementById('screen-answer'),
   timeup: document.getElementById('screen-timeup'),
   star: document.getElementById('screen-star'),
+  global: document.getElementById('screen-global'),
   conflict: document.getElementById('screen-conflict')
 };
 var teamSelect = document.getElementById('teamSelect');
@@ -382,6 +472,16 @@ function startListeners(){
       show('timeup');
     }
   });
+  // 背包同步
+  onValue(ref(db, bpPath()), function (snap) {
+    backpackState = bpNorm(snap.val() || {items:[]});
+    handleBackpackUpdate();
+  });
+  // 全領域事件同步
+  onValue(ref(db, "rooms/" + ROOM + "/globalEvent"), function (snap) {
+    globalEventState = snap.val();
+    handleGlobalEvent();
+  });
   // 揭曉廣播：其他隊伍送共鳴星
   onValue(ref(db, "rooms/" + ROOM + "/reveal"), function (snap) {
     latestReveal = snap.val();
@@ -440,7 +540,9 @@ function enterJoined(){
   startListeners();
   registerPresence();
   touchSeat();
-  if (!screens.answer.classList.contains('active') && !screens.star.classList.contains('active')) show('standby');
+  document.getElementById('topBar').classList.add('show');
+  renderBackpack();
+  if (!screens.answer.classList.contains('active') && !screens.star.classList.contains('active') && !screens.global.classList.contains('active')) show('standby');
   handleQuestion();
   handleReveal();
 }
@@ -476,6 +578,7 @@ joinBtn.addEventListener('click', function () {
 function handleQuestion(){
   var q = latestQuestion;
   if (!joined || !q || !q.qid) return;
+  if (screens.global.classList.contains('active')) return; // 全領域進行中不搶畫面
   if (q.teamIdx !== teamIdx) {
     // 別隊的題：待機（揭曉送星畫面除外，由 handleReveal 管）
     if (screens.answer.classList.contains('active')) show('standby');
@@ -506,6 +609,7 @@ function handleQuestion(){
 function handleReveal(){
   var r = latestReveal;
   if (!joined) return;
+  if (screens.global.classList.contains('active')) return;
   if (r && r.open && r.qid && r.teamIdx !== teamIdx) {
     // 其他隊伍：送共鳴星畫面（每隊每題 1 顆，先送鎖定）
     starQid = r.qid;
@@ -627,6 +731,304 @@ backBtn.addEventListener('click', function () {
   standbyWho.textContent = whoText();
   show('standby');
 });
+
+
+// ---------- 背包道具（2026-12-19）：雙人同時點啟用、armed 等待觸發 ----------
+var ITEM_DEFS = {
+  cap:  {icon:"✨", name:"得分加一", desc:"主持人判給 +1/+2 時自動再 +1（每隊每場最多觸發1次）"},
+  time: {icon:"⏰", name:"多聊一會",   desc:"下一題一般題 +10 秒（30 秒作答）"}
+};
+var backpackState = {items:[]};
+var lastGainSeenId = null;
+var bpTickTimer = null;
+function bpNorm(bp){
+  if(!bp || typeof bp!=="object") bp={};
+  if(!Array.isArray(bp.items)) bp.items=[];
+  bp.items=bp.items.filter(function(it){return it && ITEM_DEFS[it.type];}).slice(0,3)
+    .map(function(it){return {id:String(it.id||""),type:it.type,status:it.status==="armed"?"armed":"available"};});
+  return bp;
+}
+function bpArmed(bp){ return bpNorm(bp).items.filter(function(it){return it.status==="armed";})[0]||null; }
+function bpPath(){ return "rooms/" + ROOM + "/backpack/" + teamIdx; }
+function bpTransact(fn){
+  return verifyOwner().then(function(ok){
+    if(!ok){ showConflict(false); return null; }
+    return runTransaction(ref(db, bpPath()), function(cur){
+      var next=fn(bpNorm(cur||{items:[]}));
+      return next===undefined?undefined:next;
+    });
+  });
+}
+function bpInitiateArm(bp,itemId,role,now){
+  bp=bpNorm(bp);
+  if(bp.pendingArm||bp.pendingCancel||bpArmed(bp)) return undefined;
+  var it=bp.items.filter(function(x){return x.id===itemId&&x.status==="available";})[0];
+  if(!it) return undefined;
+  if(it.type==="cap" && (bp.capTriggers||0)>=1) return undefined;
+  bp.pendingArm={itemId:itemId,type:it.type,by:role,approvals:{},expiresAt:now+10000,at:now};
+  bp.pendingArm.approvals[role]=true;
+  return bp;
+}
+function bpApproveArm(bp,role,now){
+  bp=bpNorm(bp); var pa=bp.pendingArm;
+  if(!pa||pa.by===role||now>pa.expiresAt) return undefined;
+  pa.approvals=pa.approvals||{}; pa.approvals[role]=true;
+  if(pa.approvals.husband&&pa.approvals.wife){
+    var it=bp.items.filter(function(x){return x.id===pa.itemId;})[0];
+    if(it) it.status="armed";
+    delete bp.pendingArm;
+  }
+  return bp;
+}
+function bpInitiateCancel(bp,role,now){
+  bp=bpNorm(bp); var armed=bpArmed(bp);
+  if(!armed||bp.pendingArm||bp.pendingCancel) return undefined;
+  bp.pendingCancel={itemId:armed.id,type:armed.type,by:role,approvals:{},expiresAt:now+10000,at:now};
+  bp.pendingCancel.approvals[role]=true;
+  return bp;
+}
+function bpApproveCancel(bp,role,now){
+  bp=bpNorm(bp); var pc=bp.pendingCancel;
+  if(!pc||pc.by===role||now>pc.expiresAt) return undefined;
+  pc.approvals=pc.approvals||{}; pc.approvals[role]=true;
+  if(pc.approvals.husband&&pc.approvals.wife){
+    var it=bp.items.filter(function(x){return x.id===pc.itemId;})[0];
+    if(it) it.status="available";
+    delete bp.pendingCancel;
+  }
+  return bp;
+}
+function bpExpire(bp,now){
+  bp=bpNorm(bp); var changed=false;
+  if(bp.pendingArm&&now>bp.pendingArm.expiresAt){delete bp.pendingArm;changed=true;}
+  if(bp.pendingCancel&&now>bp.pendingCancel.expiresAt){delete bp.pendingCancel;changed=true;}
+  if(bp.pendingGain&&now>bp.pendingGain.expiresAt){delete bp.pendingGain;changed=true;}
+  return changed?bp:undefined;
+}
+var backpackBtn=document.getElementById('backpackBtn');
+var bpDrawer=document.getElementById('bpDrawer');
+backpackBtn.addEventListener('click',function(){ renderBackpack(); bpDrawer.classList.add('show'); });
+document.getElementById('bpClose').addEventListener('click',function(){ bpDrawer.classList.remove('show'); });
+bpDrawer.addEventListener('click',function(e){ if(e.target===bpDrawer) bpDrawer.classList.remove('show'); });
+function renderBackpack(){
+  var bp=bpNorm(backpackState);
+  var armed=bpArmed(bp);
+  backpackBtn.textContent="🎒 背包 "+bp.items.length+"/3"+(armed?"・已啟用":"");
+  backpackBtn.classList.toggle('armed',!!armed);
+  document.getElementById('bpTitle').textContent="🎒 "+teamName()+"背包 "+bp.items.length+"/3";
+  var list=document.getElementById('bpList');
+  if(bp.items.length===0){
+    list.innerHTML='<div class="bp-empty">背包是空的<br>踩到 🎒 物資格可以拿到道具卡</div>';
+    return;
+  }
+  list.innerHTML=bp.items.map(function(it){
+    var def=ITEM_DEFS[it.type];
+    var isArmed=it.status==="armed";
+    var pending=bp.pendingArm&&bp.pendingArm.itemId===it.id;
+    var status=isArmed?"✅ 已啟用・等待觸發":(pending?"⏳ 等待伴侶同意…":"");
+    var capUsedUp=it.type==="cap"&&(bp.capTriggers||0)>=1;
+    if(capUsedUp&&!isArmed) status="本場已觸發過，停用啟用";
+    var btn=isArmed
+      ? '<button type="button" class="bp-btn cancel" data-bp-cancel="'+it.id+'">取消啟用（需夫妻同時確認）</button>'
+      : '<button type="button" class="bp-btn" data-bp-arm="'+it.id+'"'+((armed||bp.pendingArm||bp.pendingCancel||capUsedUp)?" disabled":"")+'>'+(capUsedUp?"本場已用過":"啟用道具（夫妻同時點）")+'</button>';
+    return '<div class="bp-card'+(isArmed?" armed":"")+'"><div class="bp-name">'+def.icon+" "+def.name+'</div>'
+      +'<div class="bp-desc">'+def.desc+'</div>'
+      +(status?'<div class="bp-status">'+status+'</div>':"")+btn+'</div>';
+  }).join("");
+  list.querySelectorAll('[data-bp-arm]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      btn.disabled=true;
+      bpTransact(function(bp){ return bpInitiateArm(bp,btn.dataset.bpArm,role,serverNow()); })
+        .catch(function(){ btn.disabled=false; });
+    });
+  });
+  list.querySelectorAll('[data-bp-cancel]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      btn.disabled=true;
+      bpTransact(function(bp){ return bpInitiateCancel(bp,role,serverNow()); })
+        .catch(function(){ btn.disabled=false; });
+    });
+  });
+}
+function handleBackpackUpdate(){
+  var bp=bpNorm(backpackState);
+  renderBackpack();
+  // 拿到道具小卡（兩支手機都跳，同一件只跳一次）
+  if(bp.lastGain && bp.lastGain.id!==lastGainSeenId && serverNow()-bp.lastGain.at<60000){
+    lastGainSeenId=bp.lastGain.id;
+    var def=ITEM_DEFS[bp.lastGain.type];
+    if(def){
+      document.getElementById('bpGainText').textContent=def.icon+" "+def.name+"\n"+def.desc;
+      document.getElementById('bpGainModal').classList.add('show');
+    }
+  } else if(bp.lastGain){ lastGainSeenId=bp.lastGain.id; }
+  // 滿包選替換
+  var fullModal=document.getElementById('bpFullModal');
+  if(bp.pendingGain){
+    var ndef=ITEM_DEFS[bp.pendingGain.type];
+    var remain=Math.max(0,Math.ceil((bp.pendingGain.expiresAt-serverNow())/1000));
+    document.getElementById('bpFullText').textContent=
+      "新道具："+ndef.icon+" "+ndef.name+"\n選一件舊道具丟棄換它（"+remain+" 秒內，逾時放棄新道具）";
+    document.getElementById('bpFullList').innerHTML=bp.items.map(function(it){
+      var d=ITEM_DEFS[it.type];
+      return '<button type="button" class="bp-btn cancel" style="margin-bottom:10px" data-bp-discard="'+it.id+'"'
+        +(it.status==="armed"?" disabled":"")+'>丟棄 '+d.icon+" "+d.name+(it.status==="armed"?"（已啟用不可丟）":"")+'</button>';
+    }).join("");
+    fullModal.querySelectorAll('[data-bp-discard]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        bpTransact(function(b){
+          b=bpNorm(b); if(!b.pendingGain) return undefined;
+          var idx=-1;
+          b.items.forEach(function(x,i){ if(x.id===btn.dataset.bpDiscard&&x.status!=="armed") idx=i; });
+          if(idx<0) return undefined;
+          var pg=b.pendingGain;
+          b.items.splice(idx,1);
+          b.items.push({id:pg.id,type:pg.type,status:"available"});
+          b.lastGain={id:pg.id,type:pg.type,at:serverNow()};
+          delete b.pendingGain;
+          return b;
+        });
+      });
+    });
+    fullModal.classList.add('show');
+  } else {
+    fullModal.classList.remove('show');
+  }
+  // 雙人確認：伴侶發起、等我同意
+  var modal=document.getElementById('bpConfirmModal');
+  var pending=null, kind=null;
+  if(bp.pendingArm && bp.pendingArm.by!==role){ pending=bp.pendingArm; kind="arm"; }
+  if(bp.pendingCancel && bp.pendingCancel.by!==role){ pending=bp.pendingCancel; kind="cancel"; }
+  if(pending){
+    var pdef=ITEM_DEFS[pending.type];
+    var secs=Math.max(0,Math.ceil((pending.expiresAt-serverNow())/1000));
+    document.getElementById('bpConfirmTitle').textContent=
+      kind==="arm" ? "伴侶想啟用「"+pdef.icon+" "+pdef.name+"」" : "伴侶想取消啟用「"+pdef.icon+" "+pdef.name+"」";
+    document.getElementById('bpConfirmText').textContent=
+      (kind==="arm" ? pdef.desc+"\n雙方同意後啟用，輪到時機自動觸發" : "雙方同意後卡片退回背包，不消耗")
+      +"\n確認期限 "+secs+" 秒";
+    document.getElementById('bpConfirmYes').textContent=kind==="arm"?"同意啟用":"同意取消";
+    modal.dataset.kind=kind;
+    modal.classList.add('show');
+  } else {
+    modal.classList.remove('show');
+  }
+}
+document.getElementById('bpConfirmYes').addEventListener('click',function(){
+  var kind=document.getElementById('bpConfirmModal').dataset.kind;
+  bpTransact(function(bp){
+    return kind==="cancel" ? bpApproveCancel(bp,role,serverNow()) : bpApproveArm(bp,role,serverNow());
+  });
+});
+document.getElementById('bpConfirmNo').addEventListener('click',function(){
+  bpTransact(function(bp){
+    bp=bpNorm(bp);
+    if(bp.pendingArm&&bp.pendingArm.by!==role) delete bp.pendingArm;
+    else if(bp.pendingCancel&&bp.pendingCancel.by!==role) delete bp.pendingCancel;
+    else return undefined;
+    return bp;
+  });
+});
+document.getElementById('bpGainOk').addEventListener('click',function(){
+  document.getElementById('bpGainModal').classList.remove('show');
+});
+document.getElementById('bpFullAbandon').addEventListener('click',function(){
+  bpTransact(function(bp){
+    bp=bpNorm(bp); if(!bp.pendingGain) return undefined;
+    delete bp.pendingGain; return bp;
+  });
+});
+// 逾時清理＋確認倒數刷新
+setInterval(function(){
+  if(!joined) return;
+  var bp=bpNorm(backpackState);
+  if((bp.pendingArm&&serverNow()>bp.pendingArm.expiresAt)||
+     (bp.pendingCancel&&serverNow()>bp.pendingCancel.expiresAt)||
+     (bp.pendingGain&&serverNow()>bp.pendingGain.expiresAt)){
+    bpTransact(function(b){ return bpExpire(b,serverNow()); }).catch(function(){});
+  }
+  if(document.getElementById('bpConfirmModal').classList.contains('show')||
+     document.getElementById('bpFullModal').classList.contains('show')){
+    handleBackpackUpdate();
+  }
+},1000);
+
+// ---------- 全領域事件（手機端） ----------
+var globalEventState=null;
+var globalMyAnswers={};
+var globalTimerId=null;
+function handleGlobalEvent(){
+  var g=globalEventState;
+  if(!joined) return;
+  if(!g || g.phase==="done" || g.phase==="cancelled"){
+    if(screens.global.classList.contains('active')) show('standby');
+    if(globalTimerId){ clearInterval(globalTimerId); globalTimerId=null; }
+    return;
+  }
+  document.getElementById('globalWho').textContent=whoText();
+  show('global');
+  renderGlobalPhone();
+  if(globalTimerId) clearInterval(globalTimerId);
+  globalTimerId=setInterval(renderGlobalPhone,250);
+}
+function renderGlobalPhone(){
+  var g=globalEventState;
+  if(!g) return;
+  var head=document.getElementById('globalHead');
+  var count=document.getElementById('globalCount');
+  var qEl=document.getElementById('globalQ');
+  var opts=document.getElementById('globalOpts');
+  var sent=document.getElementById('globalSent');
+  var results=document.getElementById('globalResults');
+  var remain=Math.max(0,Math.ceil((g.deadline-serverNow())/1000));
+  count.textContent=g.phase==="result"?"🏆":remain;
+  results.innerHTML="";
+  if(g.phase==="prep"){
+    head.textContent="🌐 全領域事件";
+    qEl.textContent="五題三選一，和伴侶各自選答案\n答案不會互相顯示";
+    opts.innerHTML=""; sent.classList.remove('show');
+    return;
+  }
+  if(g.phase==="question"){
+    var q=g.questions[g.qIndex];
+    head.textContent="🌐 全領域事件　第 "+(g.qIndex+1)+" / 5 題";
+    qEl.textContent=q.q;
+    var mine=globalMyAnswers[g.id+":"+g.qIndex];
+    opts.innerHTML=q.o.map(function(o,i){
+      return '<button type="button" class="global-opt-btn'+(mine===i?" picked":"")+'" data-global-opt="'+i+'"'
+        +(mine!==undefined?" disabled":"")+'>'+"ABC"[i]+"　"+o+(mine===i?" ✓":"")+'</button>';
+    }).join("");
+    opts.querySelectorAll('[data-global-opt]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var choice=Number(btn.dataset.globalOpt);
+        var key=g.id+":"+g.qIndex;
+        if(globalMyAnswers[key]!==undefined) return;
+        globalMyAnswers[key]=choice;
+        renderGlobalPhone();
+        verifyOwner().then(function(ok){
+          if(!ok){ showConflict(false); return null; }
+          return runTransaction(ref(db,"rooms/"+ROOM+"/globalAnswers/"+g.id+"/"+g.qIndex+"/"+teamIdx+"/"+role),
+            function(cur){ return cur===null||cur===undefined?choice:undefined; });
+        }).catch(function(e){ console.warn("全領域答案送出失敗",e); });
+      });
+    });
+    sent.textContent=mine!==undefined?"✓ 答案已鎖定，等本題結束":"點一個選項就送出，送出後不能改";
+    sent.classList.add('show');
+    return;
+  }
+  if(g.phase==="result" && g.results){
+    head.textContent="🌐 默契結算";
+    qEl.textContent="你們的默契是…";
+    opts.innerHTML="";
+    sent.classList.remove('show');
+    var r=g.results;
+    results.innerHTML=Object.keys(r.matches).map(function(k){
+      var i=Number(k), win=r.winners.indexOf(i)>=0;
+      return '<div class="global-result-row'+(win?" win":"")+'"><span>'+teamName(i)+'</span><span>'
+        +(r.matches[i]||0)+" / 5"+(r.awards[i]?"　+"+r.awards[i]:"")+'</span></div>';
+    }).join("");
+  }
+}
 
 // ---------- 啟動：有存檔身份就自動重聯（同房間），不用重掃 QR ----------
 var saved = loadSavedSeat();
