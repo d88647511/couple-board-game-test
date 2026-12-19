@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>💕 夫妻人生旅程</title>
 
-    <link rel="stylesheet" href="style.css?v=62">
+    <link rel="stylesheet" href="style.css?v=63">
     <link rel="stylesheet" href="responsive.css?v=1">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -48,6 +48,11 @@
     </div>
 
 </header>
+
+<!-- 頂部半透明計分長條（與功能按鈕分開，常駐） -->
+<div id="scoreBar" aria-label="計分欄"></div>
+<button type="button" id="scoreQrBtn" title="掃碼作答">📱</button>
+<button type="button" id="backupCornerBtn" title="備援操作（H）">⋯</button>
 
 <main>
 
@@ -439,6 +444,15 @@ value="第六隊">
 
 </main>
 
+<div id="globalOverlay">
+    <div id="globalCard">
+        <h2 id="globalTitle">🌐 全領域事件</h2>
+        <div id="globalBody"></div>
+        <div id="globalFoot"></div>
+    </div>
+</div>
+<div id="supplyToast"><div id="supplyTitle"></div><div id="supplyText"></div></div>
+
 <div id="countdownOverlay">
 
 <div id="countdownNumber">
@@ -674,6 +688,9 @@ value="第六隊">
             <li>🌑 <b>婚姻試煉（黑色格）</b>：兩人合作完成一個小挑戰。</li>
             <li>🔄 <b>重複事件格</b>：已經觸發過的事件格再踩到，多走一格。</li>
             <li>⭐ <b>共鳴星</b>：開獎後，其他隊伍看了答案有共鳴，就在手機點 ⭐ 送星給這對夫妻；結算另頒「最有共鳴夫妻」。</li>
+            <li>🎒 <b>物資補給格</b>：拿到道具卡放進背包（上限3件），在手機背包裡夫妻同時點確認啟用，輪到時機自動觸發：「分數上限+1」下一次得分再+1、「多聊一會」下一題30秒。</li>
+            <li>🌐 <b>全領域格</b>：全體夫妻同步答5題三選一，比默契，最高隊+2（並列各+1）。</li>
+            <li>🏁 <b>終點收尾</b>：首達終點+2，完成本輪移動後全隊各答一道最終題再結算。</li>
             <li>📱 <b>斷線重聯</b>：手機斷線或鎖屏後回到作答頁，會自動回到原隊伍原身分，不用重掃 QR。</li>
         </ul>
         <button type="button" id="howToCloseBtn" class="startBtn primary">知道了</button>
@@ -697,6 +714,6 @@ value="第六隊">
     setTimeout(function () { if (!window.__cbgtReady) show(); }, 6000);
 })();
 </script>
-<script type="module" src="script.js?v=79"></script>
+<script type="module" src="script.js?v=80"></script>
 </body>
 </html>

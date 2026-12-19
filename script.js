@@ -193,6 +193,9 @@ onHostCommand("host/repair", () => {
     hideRepairVerse();
 
 });
+onHostCommand("host/globalStart", () => { globalEarlyStart(); });
+onHostCommand("host/globalCancel", () => { cancelGlobalEvent(); });
+onHostCommand("host/globalBonus", () => { globalBonusTime(); });
 onHostCommand("host/trialSuccess", () => {
     // 2026-12-18 Peng：主控判定試煉成功——日出過場後換下一隊
     showTrialSuccess();
@@ -299,24 +302,24 @@ const spaceDefs = [
     {index:1,  name:"甜蜜回憶",  type:"memory",  question:"第一次約會的地點是？"},
     {index:2,  name:"初次相遇",  type:"memory",  question:"你們第一次認識的時間或場合是什麼？"},
     {index:3,  name:"第一次約會", type:"memory",  question:"第一次約會做了什麼事情？"},
-    {index:4,  name:"珍貴回憶",  type:"memory",  question:"交往後印象最深刻的一次旅行是哪一次？"},
+    {index:4,  name:"物資補給",  type:"supply"},
     {index:5,  name:"遇見神",    type:"god",     blessing:true},
     {index:6,  name:"隨機事件",  type:"event"},
     {index:7,  name:"驚喜時刻",  type:"gift",    question:"老公最想收到的生日禮物是什麼（除了耶穌）？"},
-    {index:8,  name:"彼此了解",  type:"love",    question:"老婆最喜歡的一件事情或興趣是什麼？"},
+    {index:8,  name:"全領域",    type:"global"},
     {index:9,  name:"生活觀察",  type:"fun",     question:"老公的體重是多少？"},
     {index:10, name:"溝通練習",  type:"love",    question:"你覺得維持婚姻最重要的是什麼？"},
     {index:11, name:"婚姻試煉",  type:"trial",   trial:true},
     {index:12, name:"攜手同行",  type:"love",    question:"你最欣賞另一半的一個特質是什麼？"},
-    {index:13, name:"金錢觀念",  type:"love",    question:"你們理想中的家庭財務規劃是什麼？"},
+    {index:13, name:"物資補給",  type:"supply"},
     {index:14, name:"隨機事件",  type:"event"},
     {index:15, name:"遇見神",    type:"god",     blessing:true},
     {index:16, name:"珍惜彼此",  type:"gift",    question:"老婆最想收到的生日禮物是什麼（除了耶穌）？"},
     {index:17, name:"旅行冒險",  type:"memory",  question:"最想一起去完成的一趟旅行是哪裡？"},
-    {index:18, name:"共同目標",  type:"love",    question:"你們未來最想一起完成的一件事情是什麼？"},
+    {index:18, name:"全領域",    type:"global"},
     {index:19, name:"婚姻試煉",  type:"trial",   trial:true},
     {index:20, name:"未來計畫",  type:"love",    question:"要在台灣的哪個城市退休？"},
-    {index:21, name:"家庭夢想",  type:"love",    question:"你認為給孩子最好的禮物是什麼（除了耶穌）？"},
+    {index:21, name:"物資補給",  type:"supply"},
     {index:22, name:"隨機事件",  type:"event"},
     {index:23, name:"遇見神",    type:"god",     blessing:true},
     {index:24, name:"婚姻試煉",  type:"trial",   trial:true},
@@ -579,6 +582,7 @@ name:"第一隊",
 position:0,
 score:0,
 stars:0,
+backpack:{items:[]},
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -589,6 +593,7 @@ name:"第二隊",
 position:0,
 score:0,
 stars:0,
+backpack:{items:[]},
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -599,6 +604,7 @@ name:"第三隊",
 position:0,
 score:0,
 stars:0,
+backpack:{items:[]},
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -609,6 +615,7 @@ name:"第四隊",
 position:0,
 score:0,
 stars:0,
+backpack:{items:[]},
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -619,6 +626,7 @@ name:"第五隊",
 position:0,
 score:0,
 stars:0,
+backpack:{items:[]},
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -629,6 +637,7 @@ name:"第六隊",
 position:0,
 score:0,
 stars:0,
+backpack:{items:[]},
 entered:false,
 skipNext:false,
 journey:{hasMetGod:false,hasTrial:false,usedGodQuestions:[],usedTrialQuestions:[]}
@@ -661,6 +670,17 @@ let pendingQuestion = null;
 let answersCache = {};
 // 共鳴星（2026-12-19 Peng）：揭曉後其他隊伍送星給當回合夫妻；starsCache 為 Firebase 原始資料
 let starsCache = {};
+// 背包/全領域/終點收尾（2026-12-19 Peng 實裝）
+let backpackCache = {};      // Firebase rooms/{room}/backpack 鏡像
+let presenceCache = {};
+let globalAnswersCache = {};
+let globalState = null;      // {id,phase,qIndex,questions,deadline,triggerTeam,bonusUsed,results}
+let globalTimer = null;
+let globalCount = 0;         // 本場已觸發全領域次數（上限2）
+let lastGlobalRound = -1;    // 上次觸發的完整輪次
+let turnCounter = 0;         // 已完成的換隊次數（算完整輪次用）
+let finishState = null;      // {phase:'closing'|'final'|'done',firstTeam,remaining:[],finalPending:[],awards:{}}
+let currentQuestionSeconds = 20; // 一般題秒數（加時卡觸發時30）
 let revealPublishedQid = 0; // 已廣播開啟送星窗的 qid，避免 showReveal 重畫時重複寫入
 // 2026-12-18 Peng：遇見神／婚姻試煉不讀秒。遇見神無限作答到兩人都送出；
 // 婚姻試煉等主控判定成功（日出）／失敗（修復關係）。一般題維持 20 秒。
@@ -695,10 +715,10 @@ const starLayer = document.getElementById("starLayer");
 
 // 格子名稱（顯示在等角磚上，index 0 = START, index 30 = LOVE終點）
 const SPACE_NAMES=[
-"","甜蜜回憶","初次相遇","第一次約會","珍貴回憶","遇見神","隨機事件",
-"驚喜時刻","彼此了解","生活觀察","溝通練習","婚姻試煉","攜手同行","金錢觀念",
-"隨機事件","遇見神","珍惜彼此","旅行冒險","共同目標","婚姻試煉","未來計畫",
-"家庭夢想","隨機事件","遇見神","婚姻試煉","永恆回憶","婚姻試煉","遇見神",
+"","甜蜜回憶","初次相遇","第一次約會","🎒 物資","遇見神","隨機事件",
+"驚喜時刻","全領域","生活觀察","溝通練習","婚姻試煉","攜手同行","🎒 物資",
+"隨機事件","遇見神","珍惜彼此","旅行冒險","全領域","婚姻試煉","未來計畫",
+"🎒 物資","隨機事件","遇見神","婚姻試煉","永恆回憶","婚姻試煉","遇見神",
 "婚姻試煉","遇見神",""
 ];
 
@@ -751,7 +771,7 @@ const SPACE_ICONS={
 
 3:ICON_MEMORY_TEAL,
 
-4:ICON_MEMORY_TEAL,
+4:'<span style="font-size:34px">🎒</span>',
 
 5:`<svg viewBox="0 0 48 48"><ellipse cx="24" cy="43" rx="12" ry="3" fill="rgba(180,140,60,.15)"/>
 <ellipse cx="24" cy="14" rx="6" ry="2.8" fill="#fff8e0" opacity=".6"/>
@@ -910,6 +930,10 @@ const SPACE_ICONS={
 
 };
 
+SPACE_ICONS[8]='<span style="font-size:34px">🌐</span>';
+SPACE_ICONS[13]='<span style="font-size:34px">🎒</span>';
+SPACE_ICONS[18]='<span style="font-size:34px">🌐</span>';
+SPACE_ICONS[21]='<span style="font-size:34px">🎒</span>';
 const ICON_START=`<svg viewBox="0 0 48 48">
 <ellipse cx="24" cy="44" rx="14" ry="3.2" fill="rgba(120,30,70,.25)"/>
 <path d="${ICON_HEART}" fill="url(#wgRose)" stroke="rgba(190,40,105,.5)" stroke-width="2"/>
@@ -1175,6 +1199,7 @@ function updateTeamVisibility() {
     document.getElementById("teamCountPlus").disabled = activeTeamCount >= 6;
 
     document.getElementById("teamCountNum").textContent = activeTeamCount;
+    renderScoreBar();
 
 }
 
@@ -1299,6 +1324,7 @@ function updateTurn(){
 document.getElementById("currentTeam").textContent=
 teams[currentTeam].name;
 
+renderScoreBar();
 markActiveTile();
 
 updatePawnDance();
@@ -1587,7 +1613,14 @@ function pushQuestionToFirebase(){
     questionPushedAt=Date.now(); // D16：記下推送時間，供開獎寬鬆比對
     const kind=pendingKind();
     const noTimer=(kind==="god"||kind==="trial"); // 2026-12-18 Peng：遇見神／婚姻試煉不讀秒
-    const deadline=noTimer?0:serverNow()+20000; // D2：用伺服器校正時間，不用本地 Date.now()（qid 仍用 Date.now()，只是唯一識別）
+    // 加時卡：一般題觸發，30秒起算（只套啟用後開始的下一題一般題）
+    currentQuestionSeconds=20;
+    if(!noTimer && kind==="normal" && consumeArmedItem(currentTeam,"time")){
+        currentQuestionSeconds=30;
+        questionBox.textContent="⏰ 多聊一會啟用：本題 30 秒";
+        glowScoreCard(currentTeam);
+    }
+    const deadline=noTimer?0:serverNow()+currentQuestionSeconds*1000; // D2：用伺服器校正時間，不用本地 Date.now()（qid 仍用 Date.now()，只是唯一識別）
     currentDeadline=deadline; // D13：存下 deadline，重整後可恢復倒數（無讀秒題為 0）
     set(ref(db,"rooms/"+ROOM_CODE+"/question"),{
         text:text,
@@ -1640,11 +1673,14 @@ let autoAdvanceTimer=null;
 function scoreCurrentTeam(point){
     stopAnswerWait();
     releaseBgm();
+    // 分數上限+1卡：下一次得分自動再+1（+1變+2、+2變+3），發光動畫，觸發即消耗
+    let capBonus=false;
+    if(point>0 && consumeArmedItem(currentTeam,"cap")){ point+=1; capBonus=true; glowScoreCard(currentTeam); }
     addScore(currentTeam, point);
     playScoreSound(); // D12c：計分上揚兩音（放這裡可覆蓋主按鈕與 forceGod／forceTrial 的覆寫 handler）
     currentDeadline=0; // D13：已計分，題目結束，重整不再恢復倒數
     pendingQuestion=null;
-    questionBox.textContent="已＋"+point+" 分，自動換到下一隊…";
+    questionBox.textContent="已＋"+point+" 分"+(capBonus?"（含上限卡額外 +1 ✨）":"")+"，自動換到下一隊…";
     rollBtn.disabled=true;
     // 自動換隊：讓主持人看一下計分結果，再自動跳到下一隊（不再需要手動按下一隊）
     if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
@@ -1714,6 +1750,7 @@ function renderStars(){
         const el=document.getElementById("teamStars"+index);
         if(el) el.textContent="⭐"+(team.stars||0);
     });
+    renderScoreBar();
 }
 function currentRevealStarCount(){
     const byFrom=(starsCache&&currentQid)?starsCache[currentQid]:null;
@@ -1859,6 +1896,7 @@ function _sanitizeTeam(t, idx){
         position: _clampInt(t.position, 0, 30, 0), // D4：position 夾到 0–30，99 這類壞值不再讓 placePieces 拋錯
         score: (typeof t.score === "number" && Number.isFinite(t.score)) ? Math.trunc(t.score) : 0,
         stars: _clampInt(t.stars, 0, 999, 0), // 共鳴星（舊存檔無此欄位→0）
+        backpack: _bpNorm(t.backpack||{items:[]}),
         entered: !!t.entered,
         skipNext: !!t.skipNext, // 隨機事件跳過旗標（存檔要保存）
         journey: {
@@ -1920,6 +1958,16 @@ function _sanitizeSave(data){
     out.currentQid = (typeof data.currentQid === "number" && Number.isFinite(data.currentQid)) ? Math.trunc(data.currentQid) : 0;
     out.currentDeadline = (typeof data.currentDeadline === "number" && Number.isFinite(data.currentDeadline)) ? data.currentDeadline : 0;
     out.pendingQuestion = (typeof data.pendingQuestion === "string" && data.pendingQuestion) ? data.pendingQuestion : null;
+    out.globalCount = _clampInt(data.globalCount, 0, 2, 0);
+    out.lastGlobalRound = _clampInt(data.lastGlobalRound, -1, 999, -1);
+    out.turnCounter = _clampInt(data.turnCounter, 0, 9999, 0);
+    out.finishState = (data.finishState && typeof data.finishState==="object" && ["closing","final","done"].includes(data.finishState.phase))
+        ? {phase:data.finishState.phase,
+           firstTeam:_clampInt(data.finishState.firstTeam,0,5,0),
+           remaining:Array.isArray(data.finishState.remaining)?data.finishState.remaining.filter(i=>Number.isInteger(i)&&i>=0&&i<6):[],
+           finalPending:Array.isArray(data.finishState.finalPending)?data.finishState.finalPending.filter(i=>Number.isInteger(i)&&i>=0&&i<6):[],
+           awards:(data.finishState.awards&&typeof data.finishState.awards==="object")?data.finishState.awards:{}}
+        : null;
     return out;
 }
 function _loadSaveFromKey(key){
@@ -1942,7 +1990,8 @@ function _buildSavePayload(includeHistory){
         history: includeHistory ? history : [], // D5：精簡版不含 history
         currentQid, // D13
         currentDeadline, // D13
-        pendingQuestion // D13
+        pendingQuestion, // D13
+        globalCount, lastGlobalRound, turnCounter, finishState
     };
 }
 function saveGame(){
@@ -2002,6 +2051,7 @@ function restoreGame(){
         teams[i].position = t.position|0;
         teams[i].score = t.score|0;
         teams[i].stars = t.stars|0;
+        teams[i].backpack = _bpNorm(t.backpack||{items:[]});
         if(typeof t.name === "string" && t.name) {
             teams[i].name = t.name;
             // 隊名輸入框也要同步寫回，否則下次擲骰 updateNames() 會用輸入框的舊名字蓋掉
@@ -2025,6 +2075,12 @@ function restoreGame(){
     // 目前隊伍未啟用時，移到第一隊已啟用的隊伍
     if(activeTeamCount > 0 && !teamActive[currentTeam]) currentTeam = teamActive.findIndex(Boolean);
     gameOver = !!data.gameOver;
+    globalCount = data.globalCount|0;
+    lastGlobalRound = (typeof data.lastGlobalRound==="number")?data.lastGlobalRound:-1;
+    turnCounter = data.turnCounter|0;
+    finishState = data.finishState || null;
+    // 背包鏡像先用存檔，Firebase 監聽回來後以 Firebase 為準
+    teams.forEach((t,i)=>{ backpackCache[i]=JSON.parse(JSON.stringify(t.backpack||{items:[]})); });
     if(Array.isArray(data.history)) history = data.history;
     if(typeof data.dice === "string") setDiceFace(data.dice);
     // 隊名已寫回輸入框，這裡再同步計分板上的隊名
@@ -2498,6 +2554,521 @@ function executeEventEffect(ev){
     });
 }
 
+
+// -------------------------------
+// 背包道具＋全領域事件＋終點收尾（2026-12-19 Peng 拍板實裝）
+// 道具只做兩種：cap＝分數上限+1（下一次得分自動再+1，發光動畫，所有題型適用）
+//              time＝一般題+10秒（下一題一般題30秒起算）
+// 防呆：夫妻同時點（一支發起、另一支10秒內確認）才啟用 armed；任何時間可啟用，
+//       輪到觸發時機自動觸發；每隊最多一張 armed；觸發前可雙人確認取消退回。
+// Firebase：rooms/{room}/backpack/{team} = {items:[{id,type,status}],pendingArm,pendingCancel,pendingGain,lastGain}
+// -------------------------------
+const ITEM_DEFS = {
+    cap:  {icon:"✨", name:"分數上限+1", desc:"下一次得分自動再 +1（+1 變 +2、+2 變 +3）"},
+    time: {icon:"⏰", name:"多聊一會",   desc:"下一題一般題 +10 秒（30 秒作答）"}
+};
+function _bpNorm(bp){
+    if(!bp || typeof bp!=="object") bp={};
+    if(!Array.isArray(bp.items)) bp.items=[];
+    bp.items=bp.items.filter(it=>it && ITEM_DEFS[it.type]).slice(0,3)
+        .map(it=>({id:String(it.id||""), type:it.type, status:it.status==="armed"?"armed":"available"}));
+    return bp;
+}
+function _bpArmed(bp){ return _bpNorm(bp).items.find(it=>it.status==="armed")||null; }
+// 純邏輯（transaction update 函式共用，手機端 answer.html 有同一套）：
+// 回傳新 bp；回傳 undefined＝中止 transaction（不變更）
+function bpGain(bp, item, now){
+    bp=_bpNorm(bp);
+    if(bp.pendingGain && now>bp.pendingGain.expiresAt) delete bp.pendingGain;
+    if(bp.pendingGain) return undefined; // 已有待選新道具，不疊加
+    if(bp.items.length<3){
+        bp.items.push({id:item.id,type:item.type,status:"available"});
+        bp.lastGain={id:item.id,type:item.type,at:now};
+    }else{
+        bp.pendingGain={id:item.id,type:item.type,expiresAt:now+15000,at:now};
+    }
+    return bp;
+}
+function bpFullChoice(bp, discardId, now){
+    bp=_bpNorm(bp);
+    if(!bp.pendingGain) return undefined;
+    const pg=bp.pendingGain;
+    if(discardId){
+        const idx=bp.items.findIndex(it=>it.id===discardId && it.status!=="armed");
+        if(idx<0) return undefined;
+        bp.items.splice(idx,1);
+        bp.items.push({id:pg.id,type:pg.type,status:"available"});
+        bp.lastGain={id:pg.id,type:pg.type,at:now};
+    }
+    delete bp.pendingGain;
+    return bp;
+}
+function bpInitiateArm(bp, itemId, role, now){
+    bp=_bpNorm(bp);
+    if(bp.pendingArm || bp.pendingCancel || _bpArmed(bp)) return undefined;
+    const it=bp.items.find(x=>x.id===itemId && x.status==="available");
+    if(!it) return undefined;
+    bp.pendingArm={itemId:itemId,type:it.type,by:role,approvals:{[role]:true},expiresAt:now+10000,at:now};
+    return bp;
+}
+function bpApproveArm(bp, role, now){
+    bp=_bpNorm(bp);
+    const pa=bp.pendingArm;
+    if(!pa || pa.by===role || now>pa.expiresAt) return undefined;
+    pa.approvals=pa.approvals||{};
+    pa.approvals[role]=true;
+    if(pa.approvals.husband && pa.approvals.wife){
+        const it=bp.items.find(x=>x.id===pa.itemId);
+        if(!it){ delete bp.pendingArm; return bp; }
+        it.status="armed";
+        delete bp.pendingArm;
+    }
+    return bp;
+}
+function bpDeclineArm(bp, role, now){
+    bp=_bpNorm(bp);
+    if(!bp.pendingArm) return undefined;
+    delete bp.pendingArm;
+    return bp;
+}
+function bpInitiateCancel(bp, role, now){
+    bp=_bpNorm(bp);
+    const armed=_bpArmed(bp);
+    if(!armed || bp.pendingArm || bp.pendingCancel) return undefined;
+    bp.pendingCancel={itemId:armed.id,type:armed.type,by:role,approvals:{[role]:true},expiresAt:now+10000,at:now};
+    return bp;
+}
+function bpApproveCancel(bp, role, now){
+    bp=_bpNorm(bp);
+    const pc=bp.pendingCancel;
+    if(!pc || pc.by===role || now>pc.expiresAt) return undefined;
+    pc.approvals=pc.approvals||{};
+    pc.approvals[role]=true;
+    if(pc.approvals.husband && pc.approvals.wife){
+        const it=bp.items.find(x=>x.id===pc.itemId);
+        if(it) it.status="available";
+        delete bp.pendingCancel;
+    }
+    return bp;
+}
+function bpDeclineCancel(bp){
+    bp=_bpNorm(bp);
+    if(!bp.pendingCancel) return undefined;
+    delete bp.pendingCancel;
+    return bp;
+}
+// 主畫面觸發消耗：armed 且型別符合才消耗（去重：消耗後 items 移除，重複呼叫回 undefined）
+function bpConsumeArmed(bp, type){
+    bp=_bpNorm(bp);
+    const idx=bp.items.findIndex(it=>it.status==="armed" && it.type===type);
+    if(idx<0) return undefined;
+    bp.items.splice(idx,1);
+    if(bp.pendingCancel) delete bp.pendingCancel;
+    return bp;
+}
+function bpExpirePending(bp, now){
+    bp=_bpNorm(bp);
+    let changed=false;
+    if(bp.pendingArm && now>bp.pendingArm.expiresAt){ delete bp.pendingArm; changed=true; }
+    if(bp.pendingCancel && now>bp.pendingCancel.expiresAt){ delete bp.pendingCancel; changed=true; }
+    if(bp.pendingGain && now>bp.pendingGain.expiresAt){ delete bp.pendingGain; changed=true; }
+    return changed?bp:undefined;
+}
+function backpackOf(teamIdx){
+    return _bpNorm(JSON.parse(JSON.stringify((backpackCache&&backpackCache[teamIdx])||teams[teamIdx].backpack||{items:[]})));
+}
+function publishBackpack(teamIdx, updateFn){
+    if(!ROOM_CODE) return Promise.resolve(false);
+    return runTransaction(ref(db,"rooms/"+ROOM_CODE+"/backpack/"+teamIdx), cur=>{
+        const next=updateFn(_bpNorm(cur||{items:[]}));
+        return next===undefined?undefined:next;
+    }).then(res=>!!res.committed).catch(e=>{ console.warn("背包同步失敗",e); return false; });
+}
+// 觸發已啟用道具（主畫面權威）：先看鏡像，符合才送 transaction 消耗
+function consumeArmedItem(teamIdx, type){
+    const armed=_bpArmed(backpackOf(teamIdx));
+    if(!armed || armed.type!==type) return false;
+    // 本地鏡像先移除，避免同一回合重複觸發；Firebase transaction 同步消耗
+    const local=_bpNorm(JSON.parse(JSON.stringify(backpackCache[teamIdx]||{items:[]})));
+    const after=bpConsumeArmed(local,type);
+    if(after){ backpackCache[teamIdx]=after; teams[teamIdx].backpack=JSON.parse(JSON.stringify(after)); }
+    publishBackpack(teamIdx, bp=>bpConsumeArmed(bp,type));
+    renderScoreBar();
+    return true;
+}
+function glowScoreCard(teamIdx){
+    const card=document.getElementById("scoreCard"+teamIdx);
+    if(!card) return;
+    card.classList.remove("cap-glow");
+    void card.offsetWidth;
+    card.classList.add("cap-glow");
+    setTimeout(()=>card.classList.remove("cap-glow"),1600);
+}
+// 踩物資格：隨機給一張卡；滿包由手機15秒內選替換（逾時放棄）
+async function handleSupplyTile(){
+    rollBtn.disabled=true;
+    const teamIdx=currentTeam;
+    const type=Math.random()<0.5?"cap":"time";
+    const item={id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,7), type:type};
+    const before=backpackOf(teamIdx);
+    const full=before.items.length>=3;
+    if(ROOM_CODE){
+        await publishBackpack(teamIdx, bp=>bpGain(bp,item,serverNow()));
+    }else{
+        const after=bpGain(before,item,serverNow());
+        if(after){ backpackCache[teamIdx]=after; teams[teamIdx].backpack=JSON.parse(JSON.stringify(after)); renderScoreBar(); }
+    }
+    const def=ITEM_DEFS[type];
+    showSupplyToast("🎒 物資補給", teams[teamIdx].name+" 拿到「"+def.icon+" "+def.name+"」"+(full?"\n背包滿了，請在手機15秒內選擇替換":"\n"+def.desc));
+    questionBox.textContent="🎒 "+teams[teamIdx].name+" 拿到道具「"+def.name+"」";
+    playScoreSound();
+    saveGame();
+    setTimeout(()=>{ hideSupplyToast(); if(!gameOver) advanceToNextTeam(); }, 2800);
+}
+function showSupplyToast(title, text){
+    const el=document.getElementById("supplyToast");
+    if(!el) return;
+    document.getElementById("supplyTitle").textContent=title;
+    document.getElementById("supplyText").textContent=text;
+    el.classList.add("show");
+}
+function hideSupplyToast(){
+    const el=document.getElementById("supplyToast");
+    if(el) el.classList.remove("show");
+}
+
+// -------------------------------
+// 全領域事件：5題三選一、每題10秒、夫妻各自答、比默契
+// 唯一最高+2、並列第一各+1；每完整輪次最多1次、每場最多2次
+// -------------------------------
+const GLOBAL_QUESTIONS=[
+ // 生活習慣
+ {q:"週末早上，你們通常先做什麼？",o:["睡到自然醒","出門吃早餐","去運動散步"]},
+ {q:"家裡冷氣通常開幾度？",o:["24度以下","25–26度","27度以上或不開"]},
+ {q:"買東西時你們比較像？",o:["先列清單照著買","看到喜歡就買","先比價再決定"]},
+ {q:"晚上睡前最後一件事？",o:["滑手機","聊天說今天的事","看書或禱告"]},
+ {q:"家事分工你們最像？",o:["固定分工","誰有空誰做","一起做比較快"]},
+ // 飲食娛樂
+ {q:"今晚約會先選哪個？",o:["散步聊天","找點心吃","看電影"]},
+ {q:"夜市你們必吃的是？",o:["鹹酥雞類","甜點飲料","滷味小菜"]},
+ {q:"喝咖啡你們的習慣是？",o:["每天都要","偶爾喝","幾乎不喝"]},
+ {q:"假日娛樂首選？",o:["在家追劇","出門走走","找朋友聚會"]},
+ {q:"慶祝紀念日你們會？",o:["吃一頓好的","小旅行","在家簡單過"]},
+ // 旅遊偏好
+ {q:"旅行你們比較喜歡？",o:["山上自然","海邊放空","城市逛街"]},
+ {q:"出國行程你們是？",o:["排好排滿","只排重點","完全隨興"]},
+ {q:"住宿你們最在意？",o:["乾淨安靜","交通方便","有特色好拍"]},
+ {q:"長途開車你們會？",o:["輪流開","一人開到底","中途多休息"]},
+ {q:"紀念品你們通常買？",o:["吃的","實用的","幾乎不買"]},
+ // 個性情緒與未來
+ {q:"吵架後你們通常？",o:["當天就和好","冷靜一晚再談","先道歉再說"]},
+ {q:"安慰對方時你們先？",o:["陪在身邊","一起想辦法","買好吃的"]},
+ {q:"存錢目標你們先想？",o:["買房或換房","旅行基金","退休生活"]},
+ {q:"老了以後你們想住？",o:["留在熟悉的城市","鄉下慢活","到處旅行住"]},
+ {q:"小組聚會你們最喜歡？",o:["唱詩敬拜","分享近況","一起吃飯聊天"]}
+];
+function computeGlobalAwards(matches, activeIdx){
+    // matches: {teamIdx:默契點}；唯一最高+2、並列第一各+1；全0不頒
+    const awards={};
+    let max=0;
+    activeIdx.forEach(i=>{ if((matches[i]||0)>max) max=matches[i]||0; });
+    if(max<=0) return {awards:awards,max:max,winners:[]};
+    const winners=activeIdx.filter(i=>(matches[i]||0)===max);
+    winners.forEach(i=>{ awards[i]=winners.length===1?2:1; });
+    return {awards:awards,max:max,winners:winners};
+}
+function currentRoundIndex(){
+    const n=Math.max(1,activeTeamCount);
+    return Math.floor(turnCounter/n);
+}
+function globalEligible(){
+    if(globalCount>=2) return {ok:false,reason:"本場全領域事件已達2次上限"};
+    if(lastGlobalRound===currentRoundIndex()) return {ok:false,reason:"本輪全領域事件已發生"};
+    return {ok:true};
+}
+function publishGlobalState(){
+    if(!ROOM_CODE||!globalState) return;
+    set(ref(db,"rooms/"+ROOM_CODE+"/globalEvent"), globalState).catch(()=>{});
+}
+function activeTeamIdxList(){
+    const list=[];
+    teamActive.forEach((a,i)=>{ if(a) list.push(i); });
+    return list;
+}
+function allActiveOnline(){
+    // 八人在線（一般化：所有啟用隊伍夫妻都有 presence）
+    return activeTeamIdxList().every(i=>{
+        const p=(presenceCache&&presenceCache[i])||{};
+        return p.husband && Object.keys(p.husband).length>0 && p.wife && Object.keys(p.wife).length>0;
+    });
+}
+async function handleGlobalTile(){
+    const elig=globalEligible();
+    if(!elig.ok){
+        showSupplyToast("🌐 全領域事件", elig.reason+"，本回合跳過事件");
+        questionBox.textContent="🌐 "+elig.reason;
+        setTimeout(()=>{ hideSupplyToast(); if(!gameOver) advanceToNextTeam(); },2200);
+        return;
+    }
+    startGlobalEvent(currentTeam);
+}
+function startGlobalEvent(triggerTeam){
+    rollBtn.disabled=true;
+    // 抽一組5題（4組輪替不重複用過的組）
+    const usedGroups=globalState&&globalState.usedGroups?globalState.usedGroups:[];
+    let group=Math.floor(Math.random()*4);
+    if(usedGroups.includes(group) && usedGroups.length<4){
+        group=[0,1,2,3].find(g=>!usedGroups.includes(g));
+    }
+    const questions=GLOBAL_QUESTIONS.slice(group*5,group*5+5);
+    globalState={
+        id:"g"+Date.now().toString(36),
+        phase:"prep", qIndex:-1, questions:questions, group:group,
+        usedGroups:usedGroups.concat([group]),
+        triggerTeam:triggerTeam, bonusUsed:false,
+        deadline:serverNow()+15000, startedAt:serverNow(), results:null
+    };
+    globalCount++;
+    lastGlobalRound=currentRoundIndex();
+    globalAnswersCache={};
+    publishGlobalState();
+    renderGlobalOverlay();
+    if(globalTimer) clearInterval(globalTimer);
+    globalTimer=setInterval(globalTick,250);
+    saveGame();
+}
+function globalTick(){
+    if(!globalState || globalState.phase==="done" || globalState.phase==="cancelled"){
+        if(globalTimer){ clearInterval(globalTimer); globalTimer=null; }
+        return;
+    }
+    const remain=globalState.deadline-serverNow();
+    renderGlobalOverlay(remain);
+    if(remain>0) return;
+    if(globalState.phase==="prep"){
+        globalState.phase="question"; globalState.qIndex=0;
+        globalState.deadline=serverNow()+10000;
+        publishGlobalState(); renderGlobalOverlay();
+    }else if(globalState.phase==="question"){
+        if(globalState.qIndex<4){
+            globalState.qIndex++;
+            globalState.deadline=serverNow()+10000;
+            publishGlobalState(); renderGlobalOverlay();
+        }else{
+            finishGlobalEvent();
+        }
+    }
+}
+function globalSubmittedCount(qIndex, teamIdx){
+    const a=globalAnswersCache&&globalAnswersCache[globalState.id]&&globalAnswersCache[globalState.id][qIndex]&&globalAnswersCache[globalState.id][qIndex][teamIdx];
+    if(!a) return 0;
+    return (a.husband!==undefined?1:0)+(a.wife!==undefined?1:0);
+}
+function finishGlobalEvent(){
+    if(!globalState || globalState.phase==="result") return;
+    globalState.phase="result";
+    const active=activeTeamIdxList();
+    const matches={};
+    active.forEach(i=>{
+        let m=0;
+        for(let q=0;q<5;q++){
+            const a=globalAnswersCache&&globalAnswersCache[globalState.id]&&globalAnswersCache[globalState.id][q]&&globalAnswersCache[globalState.id][q][i];
+            if(a && a.husband!==undefined && a.husband===a.wife) m++;
+        }
+        matches[i]=m;
+    });
+    const {awards,max,winners}=computeGlobalAwards(matches,active);
+    globalState.results={matches:matches,awards:awards,max:max,winners:winners};
+    // 發獎（含上限卡：下一次得分自動再+1）
+    Object.keys(awards).forEach(k=>{
+        const i=Number(k);
+        let pts=awards[i];
+        if(consumeArmedItem(i,"cap")){ pts+=1; glowScoreCard(i); }
+        addScore(i,pts);
+    });
+    publishGlobalState();
+    renderGlobalOverlay();
+    playScoreSound();
+    saveGame();
+    setTimeout(()=>{
+        if(globalState) globalState.phase="done";
+        publishGlobalState();
+        hideGlobalOverlay();
+        if(globalTimer){ clearInterval(globalTimer); globalTimer=null; }
+        if(!gameOver) advanceToNextTeam();
+    },8000);
+}
+function cancelGlobalEvent(){
+    if(!globalState || globalState.phase==="done" || globalState.phase==="cancelled") return;
+    globalState.phase="cancelled";
+    publishGlobalState();
+    hideGlobalOverlay();
+    if(globalTimer){ clearInterval(globalTimer); globalTimer=null; }
+    questionBox.textContent="🌐 全領域事件已取消，不加不扣，自動換到下一隊…";
+    saveGame();
+    setTimeout(()=>{ if(!gameOver) advanceToNextTeam(); },1000);
+}
+function globalEarlyStart(){
+    if(!globalState || globalState.phase!=="prep") return;
+    if(!allActiveOnline()){ questionBox.textContent="🌐 尚有隊伍未在線，無法提前開始"; return; }
+    globalState.deadline=serverNow();
+    globalTick();
+}
+function globalBonusTime(){
+    if(!globalState || globalState.bonusUsed) return;
+    if(globalState.phase!=="question" && globalState.phase!=="prep") return;
+    globalState.bonusUsed=true;
+    globalState.deadline+=15000;
+    publishGlobalState();
+    renderGlobalOverlay();
+}
+function renderGlobalOverlay(remainMs){
+    const ov=document.getElementById("globalOverlay");
+    if(!ov||!globalState) return;
+    ov.classList.add("show");
+    document.body.classList.add("global-open");
+    const title=document.getElementById("globalTitle");
+    const body=document.getElementById("globalBody");
+    const foot=document.getElementById("globalFoot");
+    const remain=Math.max(0,Math.ceil(((remainMs!==undefined?remainMs:globalState.deadline-serverNow()))/1000));
+    if(globalState.phase==="prep"){
+        title.textContent="🌐 全領域事件";
+        body.innerHTML='<div class="global-prep">五題三選一，夫妻各自選答案<br>答案暫不公開，比默契！<div class="global-count">'+remain+'</div>準備中…請拿好手機</div>';
+    }else if(globalState.phase==="question"){
+        const q=globalState.questions[globalState.qIndex];
+        title.textContent="🌐 全領域事件　第 "+(globalState.qIndex+1)+" / 5 題　"+remain+" 秒";
+        body.innerHTML='<div class="global-q">'+q.q+'</div><div class="global-opts">'
+            +q.o.map((o,i)=>'<div class="global-opt"><b>'+"ABC"[i]+'</b> '+o+'</div>').join("")+"</div>"
+            +'<div class="global-bar"><div style="width:'+Math.max(0,Math.min(100,remain/10*100))+'%"></div></div>';
+    }else if(globalState.phase==="result" && globalState.results){
+        const r=globalState.results;
+        title.textContent="🌐 默契結算";
+        body.innerHTML=activeTeamIdxList().map(i=>{
+            const win=r.winners.includes(i);
+            return '<div class="global-result'+(win?" win":"")+'"><span>'+teams[i].name+'</span>'
+                +'<span class="global-matchbar"><i style="width:'+((r.matches[i]||0)/5*100)+'%"></i></span>'
+                +'<b>'+(r.matches[i]||0)+' / 5</b>'
+                +(r.awards[i]?'<em>'+(r.winners.length===1?"最高默契 +2":"並列第一 +1")+'</em>':"")
+                +'</div>';
+        }).join("");
+    }
+    if(foot){
+        if(globalState.phase==="question"){
+            foot.textContent=activeTeamIdxList().map(i=>teams[i].name+" "+globalSubmittedCount(globalState.qIndex,i)+"/2 已送出").join("　");
+        }else if(globalState.phase==="prep"){
+            foot.textContent=teams[globalState.triggerTeam].name+" 踩到全領域格觸發";
+        }else foot.textContent="";
+    }
+    renderScoreBar();
+}
+function hideGlobalOverlay(){
+    const ov=document.getElementById("globalOverlay");
+    if(ov) ov.classList.remove("show");
+    document.body.classList.remove("global-open");
+    renderScoreBar();
+}
+
+// -------------------------------
+// 終點收尾（Manus版）：首達+2→完成當前移動輪（期間到達各+1）→全隊各答一道最終題→結算
+// -------------------------------
+const FINAL_QUESTIONS=[
+    "這趟旅程裡，你最想謝謝另一半的一件事是什麼？",
+    "如果可以重來一次，你最想和另一半再經歷哪個時刻？",
+    "用一句話對另一半說出你心裡的承諾。",
+    "這段旅程讓你更認識另一半的哪一面？",
+    "未來一年，你最想和另一半一起完成什麼？"
+];
+let usedFinalQuestions=[];
+function handleFinishArrival(teamIdx){
+    // 回傳 true＝已進入收尾流程（不立即結算）
+    if(finishState && finishState.phase==="done") return false;
+    if(!finishState){
+        const remaining=[];
+        // 完成當前移動輪：首達之後依序的其他啟用隊伍各走一回合
+        for(let k=1;k<6;k++){
+            const i=(teamIdx+k)%6;
+            if(teamActive[i] && i!==teamIdx) remaining.push(i);
+        }
+        finishState={phase:"closing",firstTeam:teamIdx,remaining:remaining,finalPending:[],awards:{[teamIdx]:2}};
+        addScore(teamIdx,2);
+        questionBox.textContent="🏁 "+teams[teamIdx].name+" 首達終點 +2！完成本輪移動後全隊各答一道最終題";
+        showSupplyToast("🏁 首達終點", teams[teamIdx].name+" +2 分\n完成當前移動輪後，全隊各答一道最終題再結算");
+        setTimeout(hideSupplyToast,3200);
+        saveGame();
+        return true;
+    }
+    if(finishState.phase==="closing" && !finishState.awards[teamIdx]){
+        finishState.awards[teamIdx]=1;
+        addScore(teamIdx,1);
+        questionBox.textContent="🏁 "+teams[teamIdx].name+" 到達終點 +1";
+        saveGame();
+    }
+    return true;
+}
+function startFinalQuestionRound(){
+    finishState.phase="final";
+    finishState.finalPending=activeTeamIdxList();
+    saveGame();
+    nextFinalQuestion();
+}
+function nextFinalQuestion(){
+    if(!finishState || finishState.phase!=="final") return;
+    if(finishState.finalPending.length===0){
+        finishState.phase="done";
+        gameOver=true;
+        rollBtn.disabled=true; nextBtn.disabled=true; countdownBtn.disabled=true;
+        questionBox.textContent="遊戲結束";
+        saveGame();
+        winnerTimeout=setTimeout(()=>{ showWinner(); },600);
+        return;
+    }
+    currentTeam=finishState.finalPending[0];
+    updateTurn();
+    const q=pickRandomFrom(FINAL_QUESTIONS, usedFinalQuestions);
+    usedFinalQuestions.push(q);
+    pendingQuestion="🏁 最終題（"+teams[currentTeam].name+"）\n"+q;
+    questionBox.textContent=pendingQuestion;
+    overlayQuestion.textContent=pendingQuestion;
+    setQuestionButtonsForAnswer();
+    questionOverlay.classList.add("show");
+    rollBtn.disabled=true;
+    saveGame();
+}
+
+// -------------------------------
+// 頂部半透明計分長條＋隱藏式備援操作列
+// -------------------------------
+const TEAM_COLORS=["#e5484d","#3e7cb1","#3d9970","#e6a817","#8e5bb5","#ef7d31"];
+function renderScoreBar(){
+    const bar=document.getElementById("scoreBar");
+    if(!bar) return;
+    const active=activeTeamIdxList();
+    bar.classList.toggle("six", active.length>4);
+    bar.innerHTML=active.map(i=>{
+        const bp=backpackOf(i);
+        const armed=_bpArmed(bp);
+        return '<div class="score-card'+(i===currentTeam?" current":"")+'" id="scoreCard'+i+'" style="--tc:'+TEAM_COLORS[i]+'">'
+            +'<span class="sc-name">'+teams[i].name+(i===currentTeam?' <em>本回合</em>':"")+'</span>'
+            +'<span class="sc-score">'+teams[i].score+'</span>'
+            +'<span class="sc-meta">⭐'+(teams[i].stars||0)+'　🎒'+bp.items.length+'/3'
+            +(armed?'　<span class="sc-armed">'+ITEM_DEFS[armed.type].icon+' 待觸發</span>':"")
+            +'</span></div>';
+    }).join("");
+}
+let backupHideTimer=null;
+function setBackupOpen(open){
+    document.body.classList.toggle("backup-open", !!open);
+    if(backupHideTimer){ clearTimeout(backupHideTimer); backupHideTimer=null; }
+    if(open){
+        backupHideTimer=setTimeout(()=>{ document.body.classList.remove("backup-open"); },20000);
+    }
+}
+function pokeBackupTimer(){
+    if(!document.body.classList.contains("backup-open")) return;
+    if(backupHideTimer) clearTimeout(backupHideTimer);
+    backupHideTimer=setTimeout(()=>{ document.body.classList.remove("backup-open"); },20000);
+}
+
 // 測試鉤子（不影響遊戲流程）：把事件／換隊函式掛到 window，方便自動化驗證
 window.__cbgtTest = {
     drawRandomEvent, showRandomEvent, executeEventEffect, advanceToNextTeam,
@@ -2512,7 +3083,12 @@ window.__cbgtTest = {
     showRepairVerse, hideRepairVerse, showTrialSuccess, startNoTimerWait, receiveBlessing,
     setPendingQuestion:(q)=>{pendingQuestion=q;}, getPendingQuestion:()=>pendingQuestion,
     getBgmHold:()=>!!window.__bgmHold, holdBgm, releaseBgm,
-    getMusicPlaying:()=>musicPlaying, setMusicPlaying:(v)=>{musicPlaying=!!v;}, isBgmPaused:()=>bgm.paused
+    getMusicPlaying:()=>musicPlaying,
+    bpGain,bpFullChoice,bpInitiateArm,bpApproveArm,bpDeclineArm,bpInitiateCancel,bpApproveCancel,bpConsumeArmed,bpExpirePending,
+    computeGlobalAwards,globalEligible,handleFinishArrival,
+    getFinishState:()=>finishState,setFinishState:(v)=>{finishState=v;},
+    getGlobalState:()=>globalState,setGlobalCounts:(c,r,t)=>{globalCount=c;lastGlobalRound=r;turnCounter=t;},
+    consumeArmedItem,setBackpackCache:(v)=>{backpackCache=v;}, setMusicPlaying:(v)=>{musicPlaying=!!v;}, isBgmPaused:()=>bgm.paused
 };
 
 async function showQuestion(){
@@ -2552,6 +3128,14 @@ if(currentSpace.trial){
     }
 }
 
+if(currentSpace.type==="supply"){
+    await handleSupplyTile();
+    return;
+}
+if(currentSpace.type==="global"){
+    await handleGlobalTile();
+    return;
+}
 if(currentSpace.type==="event"){
     // 隨機事件格：抽一個事件、彈窗顯示，按關閉後自動執行效果
     await showRandomEvent();
@@ -2564,6 +3148,12 @@ if(currentSpace.question){
     pendingQuestion=currentSpace.question;
     setQuestionButtonsForAnswer();
     questionOverlay.classList.add("show");
+    return;
+}
+// 終點格/無題目格：收尾流程中自動換隊（移動輪下一隊或最終題輪）
+if(finishState && (finishState.phase==="closing") && team.position>=spaces.length-1){
+    const finisher=currentTeam;
+    setTimeout(()=>{ if(!gameOver && currentTeam===finisher) advanceToNextTeam(); },1600);
 }
 
 }
@@ -2578,6 +3168,30 @@ function advanceToNextTeam(){
     releaseBgm();
     if(gameOver) return;
     if(activeTeamCount===0) return;
+    turnCounter++;
+    // 終點收尾：最終題輪——計分/關閉後換下一隊答最終題
+    if(finishState && finishState.phase==="final"){
+        finishState.finalPending=finishState.finalPending.filter(i=>i!==currentTeam);
+        saveGame();
+        nextFinalQuestion();
+        return;
+    }
+    // 終點收尾：移動輪——依序讓 remaining 隊伍各走一回合，走完進最終題輪
+    if(finishState && finishState.phase==="closing"){
+        finishState.remaining=finishState.remaining.filter(i=>i!==currentTeam && teams[i].position<spaces.length-1);
+        if(finishState.remaining.length===0){
+            saveGame();
+            startFinalQuestionRound();
+            return;
+        }
+        currentTeam=finishState.remaining[0];
+        playTurnSound();
+        updateTurn();
+        spotlightTeam(currentTeam);
+        if(!gameOver) rollBtn.disabled=false;
+        saveGame();
+        return;
+    }
     let _guard = 0;
     while(_guard < 12){
         currentTeam = (currentTeam + 1) % 6;
@@ -2631,6 +3245,7 @@ function addScore(index,point=1){
 
     // 得分飄字（2026-12-01 質感提升）：從該隊人偶頭頂飄起
     floatScore(index, point);
+    renderScoreBar();
 
     saveGame();
 
@@ -2644,7 +3259,7 @@ const countdownNumber=document.getElementById("countdownNumber");
 // C7：倒數進度條內層（寬度 = 剩餘秒數 / 20）
 const countdownProgressFill=document.getElementById("countdownProgressFill");
 function setCountdownProgress(time){
-    if(countdownProgressFill) countdownProgressFill.style.width=Math.max(0,Math.min(100,time/20*100))+"%";
+    if(countdownProgressFill) countdownProgressFill.style.width=Math.max(0,Math.min(100,time/(currentQuestionSeconds||20)*100))+"%";
 }
 
 const countdownBtn=document.getElementById("countdownBtn");
@@ -2717,7 +3332,7 @@ function startCountdown(resumeSeconds){
 heartSound.pause();
 heartSound.currentTime = 0;
 // D13：重整恢復倒數時從剩餘秒數繼續（resumeSeconds 由 restoreGame 傳入；正常出題為 20 秒）
-let time=(typeof resumeSeconds === "number" && resumeSeconds > 0) ? Math.min(20, Math.ceil(resumeSeconds)) : 20;
+let time=(typeof resumeSeconds === "number" && resumeSeconds > 0) ? Math.min(currentQuestionSeconds, Math.ceil(resumeSeconds)) : currentQuestionSeconds;
 
 overlay.classList.add("show");
 
@@ -2805,25 +3420,11 @@ function finishCountdownEarly(){
 let winnerTimeout=null;
 
 function checkWinner(){
-
 const team=teams[currentTeam];
-
 if(team.position===spaces.length-1){
-
-gameOver=true;
-rollBtn.disabled=true;
-nextBtn.disabled=true;
-countdownBtn.disabled=true;
-questionBox.textContent="遊戲結束";
-
-winnerTimeout=setTimeout(()=>{
-
-showWinner();
-
-},300);
-
+    // 終點收尾（Manus版）：首達+2→完成移動輪→全隊最終題→結算，不立即結束
+    handleFinishArrival(currentTeam);
 }
-
 }
 
 // -------------------------------
@@ -3747,6 +4348,9 @@ setDiceFace(state.dice);
         teams[index].position = team.position;
         teams[index].score = team.score;
         teams[index].stars = team.stars|0;
+        teams[index].backpack = _bpNorm(team.backpack||{items:[]});
+        backpackCache[index]=JSON.parse(JSON.stringify(teams[index].backpack));
+        publishBackpack(index, ()=>JSON.parse(JSON.stringify(teams[index].backpack)));
         teams[index].name = team.name;
         teams[index].entered = team.entered;
         teams[index].skipNext = !!team.skipNext; // 隨機事件跳過旗標一併還原
@@ -3780,6 +4384,7 @@ setDiceFace(state.dice);
     });
 
     renderStars();
+    renderScoreBar();
     // 關閉所有視窗
     questionOverlay.classList.remove("show");
     overlay.classList.remove("show");
@@ -3855,6 +4460,19 @@ closeWinner.onclick=()=>{
         }
     });
 
+    // 背包同步：Firebase 為真相來源，鏡像回 teams 供計分欄/存檔
+    onValue(ref(db, "rooms/" + ROOM_CODE + "/backpack"), (snap) => {
+        backpackCache = snap.val() || {};
+        teams.forEach((t,i)=>{ t.backpack=_bpNorm(JSON.parse(JSON.stringify(backpackCache[i]||{items:[]}))); });
+        renderScoreBar();
+    });
+    onValue(ref(db, "rooms/" + ROOM_CODE + "/presence"), (snap) => {
+        presenceCache = snap.val() || {};
+    });
+    onValue(ref(db, "rooms/" + ROOM_CODE + "/globalAnswers"), (snap) => {
+        globalAnswersCache = snap.val() || {};
+        if(globalState && (globalState.phase==="question"||globalState.phase==="prep")) renderGlobalOverlay();
+    });
     // 共鳴星同步：stars/{qid}/{fromTeam} 變動就重算各隊總星數、更新揭曉畫面計數
     onValue(ref(db, "rooms/" + ROOM_CODE + "/stars"), (snap) => {
         starsCache = snap.val() || {};
@@ -3864,7 +4482,7 @@ closeWinner.onclick=()=>{
     // 作答頁網址（同目錄 answer.html，帶房間碼）
     var answerUrl = new URL("answer.html", location.href);
     answerUrl.searchParams.set("room", roomCode);
-    answerUrl.searchParams.set("v", "79"); // 手機端 answer.html 改版防快取
+    answerUrl.searchParams.set("v", "80"); // 手機端 answer.html 改版防快取
 
     // 產生 QR Code（容錯等級 H，中央愛心遮住也不影響掃描）
     if (typeof QRCode !== "undefined") {
@@ -3909,3 +4527,29 @@ closeWinner.onclick=()=>{
 // 沒存檔就全新開始。房間碼已在 setupAnswerQR 裡從存檔沿用。
 // -------------------------------
 restoreGame();
+
+// 計分長條初始化＋隱藏式備援操作列（H鍵/滑鼠上緣/角落入口，20秒自動收起）
+renderScoreBar();
+(function setupBackupPanel(){
+    const corner=document.getElementById("backupCornerBtn");
+    const scoreQr=document.getElementById("scoreQrBtn");
+    if(scoreQr) scoreQr.addEventListener("click",()=>document.getElementById("qrOpenBtn")?.click());
+    if(corner) corner.addEventListener("click",()=>setBackupOpen(!document.body.classList.contains("backup-open")));
+    document.addEventListener("keydown",(e)=>{
+        const tag=(e.target&&e.target.tagName)||"";
+        if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT") return;
+        if(e.key==="h"||e.key==="H") setBackupOpen(!document.body.classList.contains("backup-open"));
+        if(e.key==="Escape") setBackupOpen(false);
+    });
+    let edgeTimer=null;
+    document.addEventListener("mousemove",(e)=>{
+        if(e.clientY<=6 && !document.body.classList.contains("backup-open")){
+            if(!edgeTimer) edgeTimer=setTimeout(()=>{ edgeTimer=null; setBackupOpen(true); },1000);
+        }else if(edgeTimer){ clearTimeout(edgeTimer); edgeTimer=null; }
+    });
+    const panel=document.getElementById("rightPanel");
+    if(panel){
+        panel.addEventListener("click",pokeBackupTimer);
+        panel.addEventListener("keydown",pokeBackupTimer);
+    }
+})();
