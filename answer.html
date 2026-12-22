@@ -291,7 +291,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
-import { getDatabase, ref, set, get, onValue, onDisconnect, runTransaction, off } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+import { getDatabase, ref, set, get, onValue, onDisconnect, runTransaction, off, remove } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBg-YvvfUNvJNDYlzyd2bA0MuWXotvz5sg",
@@ -312,6 +312,7 @@ var SEAT_KEY = "cbgtSeatV1";
 var CLIENT_KEY = "cbgtClientId";
 function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
 function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+function lsRemove(k){ try { localStorage.removeItem(k); } catch(e){} }
 var clientId = lsGet(CLIENT_KEY);
 if (!clientId) {
   clientId = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -377,6 +378,10 @@ var starQid = 0;
 var starSent = false;
 var connectionId = null;
 var resumeInFlight = false;
+var listenerUnsubs = [];      // startListeners 掛的監聽，改選時全部解除（P0-1）
+var starListenerRef = null;   // 共鳴星監聽 ref，改選/換題時解除
+var presenceRefs = null;      // {connRef, legacyRef}，改選時清 presence
+var seatSelectionPending = false; // 改選中：自動重聯觸發點不可把我拉回舊座位
 
 function show(name) {
   Object.keys(screens).forEach(function (k) { screens[k].classList.toggle('active', k === name); });
@@ -423,19 +428,26 @@ function claimSeat(manual){
   });
 }
 // 寫入前驗證仍是 owner（移轉後舊手機 epoch 不符 → 拒絕）
+// 三態（P0-3）：true=確認是 owner；false=讀到資料且確認不是 owner（被移轉/釋放）；
+// null=讀取失敗/離線，狀態未知——呼叫端不可當被搶座，要顯示連線不穩並允許重試
 function verifyOwner(){
   return get(ref(db, seatPath())).then(function(snap){
     var v = snap.val();
     return !!(v && v.clientId === clientId && (v.ownerEpoch || 1) === seatEpoch);
-  }).catch(function(){ return false; });
+  }).catch(function(){ return null; });
+}
+function ownerUnknownNote(){
+  if (connNote) connNote.textContent = '連線不穩，剛才的操作未送出，恢復後請再按一次…';
 }
 // presence：每條連線一個 connectionId，先登記 onDisconnect 清理再標 online；
 // 斷線只清 presence，seatOwners 保留 → 回來還是原座位
 function registerPresence(){
   if (!joined || !ROOM) return Promise.resolve();
   connectionId = "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  cleanupPresence(); // 先清舊連線節點，避免 presence 累積
   var connRef = ref(db, "rooms/" + ROOM + "/presence/" + teamIdx + "/" + role + "/" + connectionId);
   var legacyRef = ref(db, "rooms/" + ROOM + "/players/" + teamIdx + "/" + role);
+  presenceRefs = { connRef: connRef, legacyRef: legacyRef };
   return onDisconnect(connRef).remove()
     .then(function(){ return set(connRef, { clientId: clientId, onlineAt: serverNow() }); })
     .then(function(){
@@ -444,6 +456,15 @@ function registerPresence(){
     })
     .catch(function(e){ console.warn("presence 寫入失敗", e); });
 }
+// 清 presence：取消 onDisconnect 並移除節點（改選隊伍/身分時用，P0-1）
+function cleanupPresence(){
+  if (!presenceRefs) return;
+  var refs = presenceRefs; presenceRefs = null;
+  try { onDisconnect(refs.connRef).cancel(); } catch(e){}
+  try { onDisconnect(refs.legacyRef).cancel(); } catch(e){}
+  remove(refs.connRef).catch(function(){});
+  remove(refs.legacyRef).catch(function(){});
+}
 function touchSeat(){
   runTransaction(ref(db, seatPath()), function(cur){
     if (cur && cur.clientId === clientId) { cur.lastSeenAt = serverNow(); return cur; }
@@ -451,16 +472,27 @@ function touchSeat(){
   }).catch(function(){});
 }
 
+function listen(path, cb){
+  var r = ref(db, path);
+  onValue(r, cb);
+  listenerUnsubs.push(function(){ off(r); });
+}
+function stopListeners(){
+  listenerUnsubs.forEach(function(u){ try { u(); } catch(e){} });
+  listenerUnsubs = [];
+  if (starListenerRef) { try { off(starListenerRef); } catch(e){} starListenerRef = null; }
+  listenersStarted = false;
+}
 function startListeners(){
   if (listenersStarted) return;
   listenersStarted = true;
   // 題目：存最新題，依隊伍決定作答/待機（重連後靠這裡恢復狀態）
-  onValue(ref(db, "rooms/" + ROOM + "/question"), function (snap) {
+  listen("rooms/" + ROOM + "/question", function (snap) {
     latestQuestion = snap.val();
     handleQuestion();
   });
   // 夫妻都答完：提前結束倒數
-  onValue(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx), function (snap) {
+  listen("rooms/" + ROOM + "/answers/" + teamIdx, function (snap) {
     var a = snap.val() || {};
     if (!currentQid || (!timerId && !currentNoTimer)) return;
     var hus = a.husband && a.husband.qid === currentQid;
@@ -473,22 +505,22 @@ function startListeners(){
     }
   });
   // 背包同步
-  onValue(ref(db, bpPath()), function (snap) {
+  listen(bpPath(), function (snap) {
     backpackState = bpNorm(snap.val() || {items:[]});
     handleBackpackUpdate();
   });
   // 全領域事件同步
-  onValue(ref(db, "rooms/" + ROOM + "/globalEvent"), function (snap) {
+  listen("rooms/" + ROOM + "/globalEvent", function (snap) {
     globalEventState = snap.val();
     handleGlobalEvent();
   });
   // 揭曉廣播：其他隊伍送共鳴星
-  onValue(ref(db, "rooms/" + ROOM + "/reveal"), function (snap) {
+  listen("rooms/" + ROOM + "/reveal", function (snap) {
     latestReveal = snap.val();
     handleReveal();
   });
   // 座位監聽：被移轉/釋放 → 立刻停用；移轉給我 → 自動恢復
-  onValue(ref(db, seatPath()), function (snap) {
+  listen(seatPath(), function (snap) {
     var v = snap.val();
     if (!v) return;
     if (v.clientId === clientId && !v.released) {
@@ -524,8 +556,34 @@ transferBtn.addEventListener('click', function(){
     .catch(function(){ transferBtn.textContent = '通知失敗，請再按一次'; });
 });
 reselectBtn.addEventListener('click', function(){
-  seatRevoked = false;
+  // P0-1：解除全部舊監聽與 presence、清狀態，避免改選後串隊/誤判/背包錯亂
+  stopListeners();
+  cleanupPresence();
+  stopCountdown();
+  if (globalTimerId) { clearInterval(globalTimerId); globalTimerId = null; }
   joined = false;
+  seatRevoked = false;
+  seatEpoch = 0;
+  currentQid = 0;
+  currentNoTimer = false;
+  submitted = false;
+  latestQuestion = null;
+  latestReveal = null;
+  starQid = 0;
+  starSent = false;
+  globalEventState = null;
+  globalMyAnswers = {};
+  globalSendState = {};
+  globalRenderKey = null;
+  backpackState = {items:[]};
+  lastGainSeenId = null;
+  seatSelectionPending = true; // 選好按加入前，自動重聯不可拉回舊座位
+  lsRemove(SEAT_KEY);
+  document.getElementById('topBar').classList.remove('show');
+  bpDrawer.classList.remove('show');
+  ['bpConfirmModal','bpGainModal','bpFullModal'].forEach(function(id){
+    document.getElementById(id).classList.remove('show');
+  });
   show('select');
 });
 
@@ -549,6 +607,7 @@ function enterJoined(){
 // 自動重聯：初載/重新整理/pageshow/回前景/focus/online/Firebase 重連共用
 function resumeSavedSeat(manual){
   if (resumeInFlight || !ROOM || !role) return Promise.resolve(false);
+  if (seatSelectionPending && !manual) return Promise.resolve(false);
   if (seatRevoked && !manual) return Promise.resolve(false);
   resumeInFlight = true;
   startListeners(); // 先掛監聽，移轉給我時座位監聽才能自動恢復
@@ -568,6 +627,7 @@ function resumeSavedSeat(manual){
 }
 joinBtn.addEventListener('click', function () {
   if (!role || !ROOM) return;
+  seatSelectionPending = false;
   teamIdx = Number(teamSelect.value) - 1;
   seatRevoked = false;
   standbyWho.textContent = whoText();
@@ -621,7 +681,8 @@ function handleReveal(){
     show('star');
     // 查本隊是否已送（夫妻任一支先送、重連恢復都靠這個）
     var starRef = ref(db, "rooms/" + ROOM + "/stars/" + r.qid + "/" + teamIdx);
-    off(starRef);
+    if (starListenerRef) off(starListenerRef);
+    starListenerRef = starRef;
     onValue(starRef, function(snap){
       if (starQid !== r.qid) return;
       starSent = !!snap.val();
@@ -639,6 +700,7 @@ starBtn.addEventListener('click', function(){
   if (!r || !r.open || r.qid !== starQid) return;
   starBtn.disabled = true;
   verifyOwner().then(function(ok){
+    if (ok === null) { ownerUnknownNote(); starBtn.disabled = false; starBtn.textContent = '⭐ 連線不穩，再按一次送星'; return null; }
     if (!ok) { showConflict(false); return null; }
     // transaction 去重：本隊本題已有星就不覆寫
     return runTransaction(ref(db, "rooms/" + ROOM + "/stars/" + starQid + "/" + teamIdx), function(cur){
@@ -708,6 +770,15 @@ submitBtn.addEventListener('click', function () {
   submitted = true;
   lockAnswer();
   verifyOwner().then(function(ok){
+    if (ok === null) {
+      ownerUnknownNote();
+      submitted = false;
+      answerInput.disabled = false;
+      submitBtn.disabled = false;
+      sentMsg.textContent = '⚠️ 連線不穩，答案未送出，請再按一次送出';
+      sentMsg.classList.add('show');
+      return null;
+    }
     if (!ok) { showConflict(false); return null; }
     // transaction 去重：本題已送出就不覆寫（重連重送也不重複）
     return runTransaction(ref(db, "rooms/" + ROOM + "/answers/" + teamIdx + "/" + role), function(cur){
@@ -752,6 +823,7 @@ function bpArmed(bp){ return bpNorm(bp).items.filter(function(it){return it.stat
 function bpPath(){ return "rooms/" + ROOM + "/backpack/" + teamIdx; }
 function bpTransact(fn){
   return verifyOwner().then(function(ok){
+    if(ok===null){ ownerUnknownNote(); throw new Error("owner-unknown"); }
     if(!ok){ showConflict(false); return null; }
     return runTransaction(ref(db, bpPath()), function(cur){
       var next=fn(bpNorm(cur||{items:[]}));
@@ -956,13 +1028,16 @@ setInterval(function(){
 // ---------- 全領域事件（手機端） ----------
 var globalEventState=null;
 var globalMyAnswers={};
+var globalSendState={};   // key -> 'sending'|'sent'|'failed'（P0-3：失敗回滾可重送）
 var globalTimerId=null;
+var globalRenderKey=null; // P0-2：選項 DOM 只在階段/題號/已選狀態改變時重建，250ms tick 只更新倒數
 function handleGlobalEvent(){
   var g=globalEventState;
   if(!joined) return;
   if(!g || g.phase==="done" || g.phase==="cancelled"){
     if(screens.global.classList.contains('active')) show('standby');
     if(globalTimerId){ clearInterval(globalTimerId); globalTimerId=null; }
+    globalRenderKey=null;
     return;
   }
   document.getElementById('globalWho').textContent=whoText();
@@ -971,6 +1046,38 @@ function handleGlobalEvent(){
   if(globalTimerId) clearInterval(globalTimerId);
   globalTimerId=setInterval(renderGlobalPhone,250);
 }
+// 事件委派：選項按鈕只綁一次，不隨重繪重綁（P0-2）
+document.getElementById('globalOpts').addEventListener('click',function(e){
+  var btn=e.target.closest ? e.target.closest('[data-global-opt]') : null;
+  if(!btn || btn.disabled) return;
+  var g=globalEventState;
+  if(!g || g.phase!=="question" || !joined) return;
+  var choice=Number(btn.dataset.globalOpt);
+  var key=g.id+":"+g.qIndex;
+  if(globalMyAnswers[key]!==undefined) return;
+  globalMyAnswers[key]=choice;
+  globalSendState[key]='sending';
+  renderGlobalPhone();
+  function rollback(msg){
+    delete globalMyAnswers[key];
+    globalSendState[key]='failed';
+    if(msg && connNote) connNote.textContent=msg;
+    renderGlobalPhone();
+  }
+  verifyOwner().then(function(ok){
+    if(ok===null){ rollback('連線不穩，全領域答案未送出，請再點一次…'); return null; }
+    if(!ok){ rollback(null); showConflict(false); return null; }
+    return runTransaction(ref(db,"rooms/"+ROOM+"/globalAnswers/"+g.id+"/"+g.qIndex+"/"+teamIdx+"/"+role),
+      function(cur){ return cur===null||cur===undefined?choice:undefined; });
+  }).then(function(res){
+    if(!res) return;
+    globalSendState[key]='sent';
+    renderGlobalPhone();
+  }).catch(function(e){
+    console.warn("全領域答案送出失敗",e);
+    rollback('送出失敗，請再點一次選項…');
+  });
+});
 function renderGlobalPhone(){
   var g=globalEventState;
   if(!g) return;
@@ -981,52 +1088,55 @@ function renderGlobalPhone(){
   var sent=document.getElementById('globalSent');
   var results=document.getElementById('globalResults');
   var remain=Math.max(0,Math.ceil((g.deadline-serverNow())/1000));
-  count.textContent=g.phase==="result"?"🏆":remain;
-  results.innerHTML="";
+  count.textContent=g.phase==="result"?"🏆":remain; // tick 只更新倒數，不重建 DOM
   if(g.phase==="prep"){
-    head.textContent="🌐 全領域事件";
-    qEl.textContent="五題三選一，和伴侶各自選答案\n答案不會互相顯示";
-    opts.innerHTML=""; sent.classList.remove('show');
+    var prepKey=g.id+":prep";
+    if(globalRenderKey!==prepKey){
+      globalRenderKey=prepKey;
+      head.textContent="🌐 全領域事件";
+      qEl.textContent="五題三選一，和伴侶各自選答案\n答案不會互相顯示";
+      opts.innerHTML=""; results.innerHTML=""; sent.classList.remove('show');
+    }
     return;
   }
   if(g.phase==="question"){
     var q=g.questions[g.qIndex];
-    head.textContent="🌐 全領域事件　第 "+(g.qIndex+1)+" / 5 題";
-    qEl.textContent=q.q;
-    var mine=globalMyAnswers[g.id+":"+g.qIndex];
-    opts.innerHTML=q.o.map(function(o,i){
-      return '<button type="button" class="global-opt-btn'+(mine===i?" picked":"")+'" data-global-opt="'+i+'"'
-        +(mine!==undefined?" disabled":"")+'>'+"ABC"[i]+"　"+o+(mine===i?" ✓":"")+'</button>';
-    }).join("");
-    opts.querySelectorAll('[data-global-opt]').forEach(function(btn){
-      btn.addEventListener('click',function(){
-        var choice=Number(btn.dataset.globalOpt);
-        var key=g.id+":"+g.qIndex;
-        if(globalMyAnswers[key]!==undefined) return;
-        globalMyAnswers[key]=choice;
-        renderGlobalPhone();
-        verifyOwner().then(function(ok){
-          if(!ok){ showConflict(false); return null; }
-          return runTransaction(ref(db,"rooms/"+ROOM+"/globalAnswers/"+g.id+"/"+g.qIndex+"/"+teamIdx+"/"+role),
-            function(cur){ return cur===null||cur===undefined?choice:undefined; });
-        }).catch(function(e){ console.warn("全領域答案送出失敗",e); });
-      });
-    });
-    sent.textContent=mine!==undefined?"✓ 答案已鎖定，等本題結束":"點一個選項就送出，送出後不能改";
-    sent.classList.add('show');
+    var key=g.id+":"+g.qIndex;
+    var mine=globalMyAnswers[key];
+    var sendState=globalSendState[key]||"";
+    var renderKey=key+":"+(mine===undefined?"-":mine)+":"+sendState;
+    if(globalRenderKey!==renderKey){
+      globalRenderKey=renderKey;
+      head.textContent="🌐 全領域事件　第 "+(g.qIndex+1)+" / 5 題";
+      qEl.textContent=q.q;
+      results.innerHTML="";
+      opts.innerHTML=q.o.map(function(o,i){
+        return '<button type="button" class="global-opt-btn'+(mine===i?" picked":"")+'" data-global-opt="'+i+'"'
+          +(mine!==undefined?" disabled":"")+'>'+"ABC"[i]+"　"+o+(mine===i?" ✓":"")+'</button>';
+      }).join("");
+      sent.textContent = sendState==='failed' ? "⚠️ 送出失敗，請再點一次選項"
+        : sendState==='sending' ? "送出中…"
+        : mine!==undefined ? "✓ 答案已鎖定，等本題結束"
+        : "點一個選項就送出，送出後不能改";
+      sent.classList.add('show');
+    }
     return;
   }
   if(g.phase==="result" && g.results){
-    head.textContent="🌐 默契結算";
-    qEl.textContent="你們的默契是…";
-    opts.innerHTML="";
-    sent.classList.remove('show');
-    var r=g.results;
-    results.innerHTML=Object.keys(r.matches).map(function(k){
-      var i=Number(k), win=r.winners.indexOf(i)>=0;
-      return '<div class="global-result-row'+(win?" win":"")+'"><span>'+teamName(i)+'</span><span>'
-        +(r.matches[i]||0)+" / 5"+(r.awards[i]?"　+"+r.awards[i]:"")+'</span></div>';
-    }).join("");
+    var resultKey=g.id+":result";
+    if(globalRenderKey!==resultKey){
+      globalRenderKey=resultKey;
+      head.textContent="🌐 默契結算";
+      qEl.textContent="你們的默契是…";
+      opts.innerHTML="";
+      sent.classList.remove('show');
+      var r=g.results;
+      results.innerHTML=Object.keys(r.matches).map(function(k){
+        var i=Number(k), win=r.winners.indexOf(i)>=0;
+        return '<div class="global-result-row'+(win?" win":"")+'"><span>'+teamName(i)+'</span><span>'
+          +(r.matches[i]||0)+" / 5"+(r.awards[i]?"　+"+r.awards[i]:"")+'</span></div>';
+      }).join("");
+    }
   }
 }
 

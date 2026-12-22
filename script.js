@@ -2932,6 +2932,7 @@ function globalBonusTime(){
     publishGlobalState();
     renderGlobalOverlay();
 }
+let _globalOverlayKey=null; // P0-2：body 只在階段/題號改變時重建，250ms tick 只更新倒數
 function renderGlobalOverlay(remainMs){
     const ov=document.getElementById("globalOverlay");
     if(!ov||!globalState) return;
@@ -2941,16 +2942,29 @@ function renderGlobalOverlay(remainMs){
     const body=document.getElementById("globalBody");
     const foot=document.getElementById("globalFoot");
     const remain=Math.max(0,Math.ceil(((remainMs!==undefined?remainMs:globalState.deadline-serverNow()))/1000));
+    const overlayKey=globalState.id+":"+globalState.phase+":"+globalState.qIndex;
     if(globalState.phase==="prep"){
         title.textContent="🌐 全領域事件";
-        body.innerHTML='<div class="global-prep">五題三選一，夫妻各自選答案<br>答案暫不公開，比默契！<div class="global-count">'+remain+'</div>準備中…請拿好手機</div>';
+        if(_globalOverlayKey!==overlayKey){
+            _globalOverlayKey=overlayKey;
+            body.innerHTML='<div class="global-prep">五題三選一，夫妻各自選答案<br>答案暫不公開，比默契！<div class="global-count">'+remain+'</div>準備中…請拿好手機</div>';
+        }else{
+            const c=body.querySelector(".global-count"); if(c) c.textContent=remain;
+        }
     }else if(globalState.phase==="question"){
         const q=globalState.questions[globalState.qIndex];
         title.textContent="🌐 全領域事件　第 "+(globalState.qIndex+1)+" / 5 題　"+remain+" 秒";
-        body.innerHTML='<div class="global-q">'+q.q+'</div><div class="global-opts">'
-            +q.o.map((o,i)=>'<div class="global-opt"><b>'+"ABC"[i]+'</b> '+o+'</div>').join("")+"</div>"
-            +'<div class="global-bar"><div style="width:'+Math.max(0,Math.min(100,remain/10*100))+'%"></div></div>';
-    }else if(globalState.phase==="result" && globalState.results){
+        if(_globalOverlayKey!==overlayKey){
+            _globalOverlayKey=overlayKey;
+            body.innerHTML='<div class="global-q">'+q.q+'</div><div class="global-opts">'
+                +q.o.map((o,i)=>'<div class="global-opt"><b>'+"ABC"[i]+'</b> '+o+'</div>').join("")+"</div>"
+                +'<div class="global-bar"><div style="width:'+Math.max(0,Math.min(100,remain/10*100))+'%"></div></div>';
+        }else{
+            const bar=body.querySelector(".global-bar > div");
+            if(bar) bar.style.width=Math.max(0,Math.min(100,remain/10*100))+'%';
+        }
+    }else if(globalState.phase==="result" && globalState.results && _globalOverlayKey!==overlayKey){
+        _globalOverlayKey=overlayKey;
         const r=globalState.results;
         title.textContent="🌐 默契結算";
         body.innerHTML=activeTeamIdxList().map(i=>{
@@ -2972,6 +2986,7 @@ function renderGlobalOverlay(remainMs){
     renderScoreBar();
 }
 function hideGlobalOverlay(){
+    _globalOverlayKey=null;
     const ov=document.getElementById("globalOverlay");
     if(ov) ov.classList.remove("show");
     document.body.classList.remove("global-open");
@@ -3054,7 +3069,7 @@ function renderScoreBar(){
     if(!bar) return;
     const active=activeTeamIdxList();
     bar.classList.toggle("six", active.length>4);
-    bar.innerHTML=active.map(i=>{
+    const _html=active.map(i=>{
         const bp=backpackOf(i);
         const armed=_bpArmed(bp);
         return '<div class="score-card'+(i===currentTeam?" current":"")+'" id="scoreCard'+i+'" style="--tc:'+TEAM_COLORS[i]+'">'
@@ -3064,6 +3079,7 @@ function renderScoreBar(){
             +(armed?'　<span class="sc-armed">'+ITEM_DEFS[armed.type].icon+' 待觸發</span>':"")
             +'</span></div>';
     }).join("");
+    if(bar._lastHtml!==_html){ bar._lastHtml=_html; bar.innerHTML=_html; }
 }
 let backupHideTimer=null;
 function setBackupOpen(open){
