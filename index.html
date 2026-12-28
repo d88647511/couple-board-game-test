@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>💕 夫妻人生旅程</title>
 
-    <link rel="stylesheet" href="style.css?v=63">
+    <link rel="stylesheet" href="style.css?v=64">
     <link rel="stylesheet" href="responsive.css?v=1">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +13,8 @@
 </head>
 
 <body>
+    <!-- 全屏雲霧背景：同一張棋盤圖 cover＋強模糊鋪滿版面，棋盤縮到最小也無白雲矩形邊界（2026-12-28） -->
+    <div id="boardBackdrop" aria-hidden="true"></div>
     <!-- D1/D7：連線狀態橫幅（平時 hidden；載入失敗或斷線時由 JS 顯示） -->
     <div id="connBanner" class="conn-banner" hidden role="alert"></div>
     <div class="drift-cloud c1" aria-hidden="true"></div>
@@ -714,6 +716,6 @@ value="第六隊">
     setTimeout(function () { if (!window.__cbgtReady) show(); }, 6000);
 })();
 </script>
-<script type="module" src="script.js?v=81"></script>
+<script type="module" src="script.js?v=82"></script>
 </body>
 </html>
