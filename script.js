@@ -1009,6 +1009,9 @@ drawBoardArt();
 // 圖先行版：把棋盤圖放到 #boardImg（2400×1319，置中於 2400×1650 的棋盤世界）
 const boardImg=document.getElementById("boardImg");
 if(boardImg && typeof BOARD_IMG_DATA_URI!=="undefined") boardImg.src=BOARD_IMG_DATA_URI;
+// 全屏雲霧背景（2026-12-28）：同圖 cover＋強模糊鋪滿版面，縮到最小無白雲邊界
+const boardBackdrop=document.getElementById("boardBackdrop");
+if(boardBackdrop && typeof BOARD_IMG_DATA_URI!=="undefined") boardBackdrop.style.backgroundImage='url("'+BOARD_IMG_DATA_URI+'")';
 
 }
 
